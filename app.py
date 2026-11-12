@@ -34,7 +34,11 @@ DATABASE_URL = os.getenv("DATABASE_URL")
 if not SECRET_FILE.exists(): SECRET_FILE.write_text(secrets.token_hex(32),encoding="utf-8")
 app=Flask(__name__,static_folder=None)
 app.secret_key=SECRET_FILE.read_text(encoding="utf-8").strip()
-app.config.update(SESSION_COOKIE_HTTPONLY=True,SESSION_COOKIE_SAMESITE="Lax")
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    MAX_CONTENT_LENGTH=2 * 1024 * 1024
+)
 PROBLEMS={
  "sum":{"title":"Sum of a list","description":"Read an integer n, then n integers. Print their sum.","input":"Line 1: n. Line 2: n space-separated integers.","example":"Input: 4\n1 2 3 4 → Output: 10","tests":[("3\n2 3 5\n","10"),("0\n\n","0"),("3\n-2 7 1\n","6")],"hints":["What value should the sum of an empty list produce?","Read n values and keep a running total as you visit each value.","Initialize total to 0, add each number in a loop, then print total."]},
  "maximum":{"title":"Find the largest value","description":"Read n followed by n integers. Print the largest value; n is at least 1.","input":"Line 1: n. Line 2: n space-separated integers.","example":"Input: 4\n-4 2 9 1 → Output: 9","tests":[("4\n-4 2 9 1\n","9"),("3\n-8 -2 -10\n","-2"),("1\n6\n","6")],"hints":["What could your first candidate for largest be?","Compare every value with the current candidate and replace it when larger.","Initialize from the first number, update on number > largest, and print it."]},
@@ -69,16 +73,24 @@ class DatabaseConnection:
         return self
 
     def __exit__(self, exc_type, exc_value, traceback):
-        if exc_type is None:
-            self.conn.commit()
-        else:
+        try:
+            if exc_type is None:
+                self.conn.commit()
+            else:
+                self.conn.rollback()
+        except Exception:
             self.conn.rollback()
-
-        self.cursor.close()
-        self.conn.close()
+            raise
+        finally:
+            self.cursor.close()
+            self.conn.close()
 
 
 def connect():
+    if not DATABASE_URL:
+        raise RuntimeError(
+            "DATABASE_URL is missing. Add your PostgreSQL connection string to the .env file."
+        )
     return DatabaseConnection()
 def auth_required(fn):
  @wraps(fn)
@@ -89,6 +101,19 @@ def auth_required(fn):
 def hash_password(password,salt):
  return hashlib.pbkdf2_hmac("sha256",password.encode(),salt.encode(),240000).hex()
 def ai_error():return AI_ERROR.get()
+
+
+def request_int(data, key, default, minimum=None, maximum=None):
+    """Read an integer request field without allowing malformed values to crash a route."""
+    try:
+        value = int(data.get(key, default))
+    except (TypeError, ValueError, OverflowError):
+        value = int(default)
+    if minimum is not None:
+        value = max(minimum, value)
+    if maximum is not None:
+        value = min(maximum, value)
+    return value
 def llm(prompt,system="You are a patient programming tutor. Ask concise Socratic questions; do not reveal the full solution unless explicitly requested.",json_mode=False):
  AI_ERROR.set(None)
  model=os.getenv("OLLAMA_MODEL",DEFAULT_OLLAMA_MODEL).strip() or DEFAULT_OLLAMA_MODEL
@@ -154,8 +179,24 @@ def language_status():
    needs={"c":"Install GCC or Clang, add it to Windows PATH, then restart Mentor.","cpp":"Install G++ or Clang++, add it to Windows PATH, then restart Mentor.","python":"Install Python 3 and restart Mentor."}.get(key,"Install "+(missing or meta["label"])+", add it to PATH, then restart Mentor.")
   rows.append({"id":key,"name":meta["label"],"ready":bool(ready),"needs":needs})
  return rows
+
 def safe_env():
- return {k:v for k,v in os.environ.items() if not any(x in k.upper() for x in ("API_KEY","SECRET","TOKEN","PASSWORD","CREDENTIAL"))}
+    # Keep the environment needed to run installed language tools.
+    env = os.environ.copy()
+
+    # Remove application secrets from the child process.
+    blocked = {
+        "DATABASE_URL",
+        "SECRET_KEY",
+        "FLASK_SECRET_KEY",
+    }
+
+    for key in list(env.keys()):
+        if key.upper() in blocked:
+            env.pop(key, None)
+
+    return env
+
 def starter_code(lang):
  return {
  "python":"import sys\ndata = sys.stdin.read().split()\n# TODO: parse the input and print the requested result",
@@ -479,14 +520,20 @@ def run_challenge(language, problem, source, context=""):
             except OSError:
                 return {"ok": False, "kind": "setup", "message": "Mentor could not start the compiler. Check that it is installed and on PATH, then restart Mentor.", "tests": []}
 
+
         for input_text, expected in cases:
             try:
+                test_input = str(input_text)
+                print("DEBUG INPUT:", repr(test_input))
+                print("DEBUG COMMAND:", exec_base)
+                print("DEBUG INPUT:", repr(test_input), "LANGUAGE:", language, "COMMAND:", exec_base)
+
                 r = subprocess.run(
                     exec_base,
-                    input=str(input_text),
+                    input=test_input,
                     capture_output=True,
                     text=True,
-                    timeout=3,
+                    timeout=5,
                     cwd=td,
                     env=env
                 )
@@ -494,28 +541,39 @@ def run_challenge(language, problem, source, context=""):
                 stdout = r.stdout.strip()
                 stderr = r.stderr.strip()
 
-                actual = stdout if r.returncode == 0 else (
-                    stderr.splitlines()[-1] if stderr else "Program exited with an error"
+                if r.returncode == 0:
+                    actual = stdout
+                else:
+                    actual = (
+                        stderr.splitlines()[-1]
+                        if stderr
+                        else "Program exited with an error"
+                    )
+
+                passed = (
+                    r.returncode == 0
+                    and outputs_match(actual, expected, problem)
                 )
 
-                passed = r.returncode == 0 and outputs_match(actual, expected, problem)
-
                 checks.append({
-                    "input": str(input_text).strip().replace("\n", " | "),
+                    "input": test_input.strip().replace("\n", " | "),
                     "expected": str(expected),
                     "actual": str(actual)[:500],
                     "passed": bool(passed),
-                    "explanation": explain_test_result(problem, actual, passed, expected)
-                    if r.returncode == 0 else "The program did not finish normally for this example."
+                    "explanation": (
+                        explain_test_result(problem, actual, passed, expected)
+                        if r.returncode == 0
+                        else "The program did not finish normally. Check the runtime error."
+                    )
                 })
 
             except subprocess.TimeoutExpired:
                 checks.append({
                     "input": str(input_text).strip().replace("\n", " | "),
                     "expected": str(expected),
-                    "actual": "The program took longer than 3 seconds.",
+                    "actual": "Time limit exceeded",
                     "passed": False,
-                    "explanation": "Your program started but did not finish within the time limit. Check for an infinite loop."
+                    "explanation": "Your program took longer than 5 seconds."
                 })
 
             except OSError as exc:
@@ -535,6 +593,9 @@ def run_challenge(language, problem, source, context=""):
         "message": f"{count} of {len(checks)} sample tests passed.",
         "tests": checks
     }
+
+
+
 
 LANGUAGE_ALIASES={
  "py":"python","python3":"python","js":"javascript","node":"javascript","ts":"typescript","c++":"cpp","cc":"cpp","cxx":"cpp","c#":"csharp","cs":"csharp","golang":"go","rs":"rust","kt":"kotlin","m":"objective_c","objc":"objective_c","f#":"fsharp","fs":"fsharp","ex":"elixir","ps1":"powershell","pwsh":"powershell","pl":"perl","rscript":"r","hs":"haskell","ml":"ocaml","clj":"clojure","jl":"julia","f90":"fortran","pas":"pascal","nimrod":"nim","cr":"crystal","cob":"cobol","mojo":"mojo","odin":"odin","vlang":"v","sql":"sql"
@@ -843,17 +904,20 @@ def login():
             return jsonify(error="Username or password is incorrect."), 401
 
         # Save login activity
-        c.execute(
+        login_row = c.execute(
             """INSERT INTO login_history (user_id, username)
-               VALUES (%s, %s)""",
+               VALUES (%s, %s)
+               RETURNING id""",
             (user["id"], username)
-        )
+        ).fetchone()
 
         role = user.get("role", "student")
+        login_history_id = login_row["id"]
 
     session.clear()
     session["username"] = username
     session["role"] = role
+    session["login_history_id"] = login_history_id
 
     return jsonify(
         authenticated=True,
@@ -866,21 +930,18 @@ def login():
 def logout():
     username = session.get("username")
 
-    if username:
+    login_history_id = session.get("login_history_id")
+
+    if username and login_history_id:
         with connect() as c:
             c.execute(
                 """UPDATE login_history
                    SET logout_time=CURRENT_TIMESTAMP,
                        status='Logged Out'
-                   WHERE id = (
-                       SELECT id FROM login_history
-                       WHERE username=%s
-                       AND status='Active'
-                       AND logout_time IS NULL
-                       ORDER BY login_time DESC
-                       LIMIT 1
-                   )""",
-                (username,)
+                   WHERE id=%s
+                     AND username=%s
+                     AND logout_time IS NULL""",
+                (login_history_id, username)
             )
 
     session.clear()
@@ -915,8 +976,10 @@ def login_history():
 
     return jsonify(history=history)
 
+@app.get("/api/languages")
 @auth_required
-def languages():return jsonify(languages=language_status())
+def languages():
+ return jsonify(languages=language_status())
 @app.post("/api/detect-language")
 @auth_required
 def detect_language_api():
@@ -989,8 +1052,12 @@ def answer():
  if raw:
   try:
    parsed=json.loads(raw)
-   if isinstance(parsed,dict):code=strip_code_fence(parsed.get("code",""))
-  except ValueError:code=strip_code_fence(raw)
+   if isinstance(parsed,dict) and isinstance(parsed.get("code"),str):
+    code=strip_code_fence(parsed["code"])
+  except ValueError:
+   # Some local models ignore JSON mode and return plain source code.
+   if not raw.lstrip().startswith("{"):
+    code=strip_code_fence(raw)
  if code:
   variant_note=" The extra details changed this to a number-palindrome problem." if original_pid!=pid and pid=="numeric_palindrome" else ""
   return jsonify(answer=code,source="ai",explanation=f"AI-generated {LANGUAGE_META[language]['label']} example.{variant_note} Review it and click Check my code to compare it with the sample inputs.",ai_error=None)
@@ -1018,7 +1085,7 @@ def socratic():
  if not source.strip() and not task.strip():return jsonify(error="Paste code or enter a problem statement before continuing."),400
  if language=="auto":language=resolve_language(source)[0] if source.strip() else "unknown"
  if language not in LANGUAGE_META:return jsonify(error="Mentor could not identify this language yet. Choose it from the Language list and try again."),400
- step=max(1,min(5,int(d.get("step",1))))
+ step=request_int(d, "step", 1, 1, 5)
  result=socratic_followup(source,language,str(d.get("question",""))[:1000],str(d.get("previous_question",""))[:500],str(d.get("learner_response",""))[:2000],step,task)
  return jsonify(dialogue=result)
 
@@ -1034,9 +1101,12 @@ def attempt():
         return jsonify(error="Unknown challenge or language."), 400
 
     skill = d.get("skill", "beginner")
-    prev = max(0, int(d.get("previous", 0)))
-    limit = max(1, min(10, int(d.get("hint_limit", 3))))
-    used = max(0, min(limit, int(d.get("hints", 0))))
+    prev = request_int(d, "previous", 0, 0, 100000)
+    limit = request_int(d, "hint_limit", 3, 1, 10)
+    used = request_int(d, "hints", 0, 0, limit)
+    skill = str(d.get("skill", "beginner")).lower()
+    if skill not in ("beginner", "intermediate", "advanced"):
+        skill = "beginner"
     source = str(d.get("code", ""))[:30000]
 
     context = str(d.get("problem_statement", ""))[:6000]

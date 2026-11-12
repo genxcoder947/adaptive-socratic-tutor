@@ -132,8 +132,13 @@ a {
 
 <main id="adminDashboard" class="hidden">
     <div class="hero">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+    <div>
         <h1>Admin Dashboard</h1>
         <p>Welcome, Admin! Manage users and monitor account activity.</p>
+    </div>
+    <button class="primary" type="button" onclick="logoutUser()">Log out</button>
+</div>
     </div>
 
     <div class="layout">
@@ -158,8 +163,13 @@ a {
 <main id="dashboard" class="hidden">
     <div class="hero">
         <p class="eyebrow">MENTOR · STUDENT DASHBOARD</p>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+    <div>
         <h1 id="dashboardGreeting">Welcome!</h1>
         <p class="sub">Track your coding progress and continue learning.</p>
+    </div>
+    <button class="primary" type="button" onclick="logoutUser()">Log out</button>
+</div>
     </div>
 
     <div class="layout">
@@ -286,7 +296,27 @@ async function signedIn(username, role = 'student') {
     }
 }
 
-$('logout').onclick=async()=>{await api('/api/logout',{},'POST');$('workspace').classList.add('hidden');$('account').classList.add('hidden');$('auth').classList.remove('hidden');$('password').value='';setAuthMode('login')};
+async function logoutUser() {
+    try {
+        await api('/api/logout', {}, 'POST');
+
+        $('workspace').classList.add('hidden');
+        $('dashboard').classList.add('hidden');
+        $('adminDashboard').classList.add('hidden');
+        $('account').classList.add('hidden');
+
+        $('auth').classList.remove('hidden');
+        $('password').value = '';
+        $('username').value = '';
+
+        setAuthMode('login');
+
+    } catch (error) {
+        alert('Logout failed: ' + error.message);
+    }
+}
+
+$('logout').onclick = logoutUser;
 function show(title,text,tests,details){
 $('resultTitle').textContent=title||'Mentor';$('resultText').textContent=text||'';
  $('scoreBadge').classList.add('hidden');$('mentorTip').classList.add('hidden');
