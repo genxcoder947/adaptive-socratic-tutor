@@ -1,8 +1,160 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mentor | AI Coding Tutor</title><style>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mentor | AI Coding Tutor</title>
+<style>
 :root{--ink:#17343d;--teal:#087e78;--muted:#6b7d85;--line:#dbe5e7;--bg:#f2f7f6}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Segoe UI,Arial}header{background:#123b43;color:#fff;padding:15px 5vw;display:flex;align-items:center;justify-content:space-between}.brand{font-weight:700;font-size:18px}.account{display:flex;align-items:center;gap:10px}main{max-width:1200px;margin:26px auto;padding:0 18px}h1{font-size:28px;margin:0}h2{font-size:17px;margin:0 0 14px}h3{font-size:15px;margin:12px 0 5px}.muted{font-size:12px;color:var(--muted)}.sub{color:var(--muted);margin:5px 0 19px}.layout{display:grid;grid-template-columns:330px 1fr;gap:17px}.card{background:#fff;border:1px solid var(--line);border-radius:13px;padding:20px;box-shadow:0 4px 18px #19343d0b}.label{display:block;font-size:12px;font-weight:700;color:#536a75;margin:12px 0 5px}input,select,textarea{font:inherit;color:var(--ink);background:#fff;border:1px solid #cbd8dc;border-radius:8px;padding:10px;width:100%}select{cursor:pointer}textarea{min-height:340px;resize:vertical;background:#142631;color:#e2eef0;border-color:#142631;font:14px/1.6 Consolas,monospace}.context-input{min-height:105px;resize:vertical;background:#fff;color:var(--ink);border-color:#cbd8dc;font:13px/1.5 Segoe UI,Arial;margin:4px 0 8px}.row{display:flex;gap:10px}.row>*{flex:1;min-width:0}.prompt{background:#eff7f6;padding:13px;border-radius:9px;margin-top:12px}.prompt p{font-size:13px;color:#536970;margin:6px 0}.buttons{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}button{border:0;border-radius:8px;padding:10px 13px;background:#e5f1ef;color:#165c58;font-weight:650;cursor:pointer}button.primary{background:var(--teal);color:white}button.dark{background:#193e48;color:white}button:disabled{opacity:.55;cursor:default}.banner{margin-top:12px;background:#f3f7f7;color:#536970;padding:10px;border-radius:8px;font-size:12px}.result{display:none;margin-top:13px;padding:14px;background:#eff7f6;border-left:4px solid var(--teal);border-radius:7px}.result.show{display:block}.result p{white-space:pre-wrap;margin:5px 0}.test{font-size:12px;border-top:1px solid #d6e5e2;padding:5px 0}.good{color:#087e56}.bad{color:#a43d34}.report{display:grid;grid-template-columns:150px 1fr;gap:8px;font-size:13px;margin-top:7px}.report b{color:#50666d}.recent{white-space:pre-line;line-height:1.8;font-size:12px;color:#536970}.hidden{display:none!important}.auth{max-width:450px;margin:8vh auto;padding:0 15px}.authcard{background:#fff;border:1px solid var(--line);border-radius:14px;padding:25px;box-shadow:0 8px 30px #14323b12}.authcard input{margin:6px 0 12px}.authmsg{min-height:22px;color:#a43d34;font-size:13px}.authTabs{display:flex;gap:8px;margin:12px 0}.authTabs button{flex:1}.active{background:#123b43;color:#fff}.foot{font-size:11px;color:#71838a;text-align:center;margin:22px 0}@media(max-width:800px){.layout{grid-template-columns:1fr}.row{flex-direction:column}h1{font-size:23px}}
-.hero{background:linear-gradient(120deg,#e7f4f2,#f4f8fb);border:1px solid #d9e8e6;border-radius:16px;padding:24px 28px;margin-bottom:18px}.eyebrow{font-size:11px;letter-spacing:.12em;font-weight:800;color:#087e78;margin:0 0 5px}.hero h1{font-size:27px}.hero .sub{margin:5px 0 17px}.quicksteps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.quickstep{display:flex;align-items:center;gap:9px;background:#ffffffb8;border-radius:10px;padding:10px 12px}.step-number{display:grid;place-items:center;width:27px;height:27px;border-radius:50%;background:#087e78;color:#fff;font-weight:800;flex:none}.quickstep strong{display:block;font-size:12px}.quickstep small{display:block;color:#6b7d85;font-size:11px}.card{padding:22px}.card h2{font-size:18px}.detect-status{margin:7px 0 12px;border-radius:8px;padding:9px 11px;background:#edf5f5;color:#315963;font-size:12px}.section-note{margin:6px 0 12px;color:#71838a;font-size:12px}.ai-panel{display:grid;grid-template-columns:1fr auto;gap:8px 14px;align-items:center;margin-top:14px;padding:14px;border:1px solid #d6e5e2;border-radius:10px;background:#f7fbfa}.ai-panel>div:first-child{min-width:0}.ai-status{font-size:13px;color:#536970}.ai-status.ready{color:#087e56}.ai-status.off{color:#8b4c22}.ai-help{grid-column:1/-1;font-size:12px;color:#71838a}.ai-panel button{white-space:nowrap}.context-input{min-height:100px}.label{font-size:13px}.buttons button{min-height:42px}.result{line-height:1.6}.resultTitle{font-size:16px}@media(max-width:800px){.hero{padding:19px}.hero h1{font-size:23px}.quicksteps{grid-template-columns:1fr}.layout{gap:12px}.card{padding:16px}}.test{font-size:13px;border:1px solid #d6e5e2;border-radius:9px;padding:11px;margin:9px 0;background:#f8fbfa}.test.good{color:#087e56;background:#f2faf5}.test.bad{color:#773d36;background:#fff8f6}.test-field{display:grid;grid-template-columns:130px minmax(0,1fr);gap:8px;margin-top:7px;color:#536970}.test-field pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;color:#17343d}.test-note{margin:9px 0 0;color:#536970}.scoreBadge{display:inline-block;margin:2px 0 7px;padding:5px 9px;border-radius:20px;background:#e5f1ef;color:#165c58;font-size:12px;font-weight:700}.mentorTip{margin:10px 0 0;padding:12px;border-radius:8px;background:#eaf4f2;color:#234c53}.mentorTip p{margin:4px 0 0;white-space:pre-wrap}.resultTitle{font-size:16px}@media(max-width:800px){.test-field{grid-template-columns:1fr;gap:1px;margin-top:9px}}@media(max-width:540px){.ai-panel{grid-template-columns:1fr}} </style><style>.report{align-items:start}.report-value{white-space:pre-wrap;overflow-wrap:anywhere}.report-direct-answer{background:#fff;border:1px solid #d6e5e2;border-radius:8px;padding:11px;margin:10px 0}.report-direct-answer b{color:#087e78}.report-code{grid-column:1/-1;margin:7px 0 0;background:#142631;color:#e2eef0;border-radius:8px;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.6 Consolas,monospace}</style></head><body>
+.hero{background:linear-gradient(120deg,#e7f4f2,#f4f8fb);border:1px solid #d9e8e6;border-radius:16px;padding:24px 28px;margin-bottom:18px}.eyebrow{font-size:11px;letter-spacing:.12em;font-weight:800;color:#087e78;margin:0 0 5px}.hero h1{font-size:27px}.hero .sub{margin:5px 0 17px}.quicksteps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.quickstep{display:flex;align-items:center;gap:9px;background:#ffffffb8;border-radius:10px;padding:10px 12px}.step-number{display:grid;place-items:center;width:27px;height:27px;border-radius:50%;background:#087e78;color:#fff;font-weight:800;flex:none}.quickstep strong{display:block;font-size:12px}.quickstep small{display:block;color:#6b7d85;font-size:11px}.card{padding:22px}.card h2{font-size:18px}.detect-status{margin:7px 0 12px;border-radius:8px;padding:9px 11px;background:#edf5f5;color:#315963;font-size:12px}.section-note{margin:6px 0 12px;color:#71838a;font-size:12px}.ai-panel{display:grid;grid-template-columns:1fr auto;gap:8px 14px;align-items:center;margin-top:14px;padding:14px;border:1px solid #d6e5e2;border-radius:10px;background:#f7fbfa}.ai-panel>div:first-child{min-width:0}.ai-status{font-size:13px;color:#536970}.ai-status.ready{color:#087e56}.ai-status.off{color:#8b4c22}.ai-help{grid-column:1/-1;font-size:12px;color:#71838a}.ai-panel button{white-space:nowrap}.context-input{min-height:100px}.label{font-size:13px}.buttons button{min-height:42px}.result{line-height:1.6}.resultTitle{font-size:16px}@media(max-width:800px){.hero{padding:19px}.hero h1{font-size:23px}.quicksteps{grid-template-columns:1fr}.layout{gap:12px}.card{padding:16px}}.test{font-size:13px;border:1px solid #d6e5e2;border-radius:9px;padding:11px;margin:9px 0;background:#f8fbfa}.test.good{color:#087e56;background:#f2faf5}.test.bad{color:#773d36;background:#fff8f6}.test-field{display:grid;grid-template-columns:130px minmax(0,1fr);gap:8px;margin-top:7px;color:#536970}.test-field pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;color:#17343d}.test-note{margin:9px 0 0;color:#536970}.scoreBadge{display:inline-block;margin:2px 0 7px;padding:5px 9px;border-radius:20px;background:#e5f1ef;color:#165c58;font-size:12px;font-weight:700}.mentorTip{margin:10px 0 0;padding:12px;border-radius:8px;background:#eaf4f2;color:#234c53}.mentorTip p{margin:4px 0 0;white-space:pre-wrap}.resultTitle{font-size:16px}@media(max-width:800px){.test-field{grid-template-columns:1fr;gap:1px;margin-top:9px}}@media(max-width:540px){.ai-panel{grid-template-columns:1fr}} </style>
+<style>.report{align-items:start}.report-value{white-space:pre-wrap;overflow-wrap:anywhere}.report-direct-answer{background:#fff;border:1px solid #d6e5e2;border-radius:8px;padding:11px;margin:10px 0}.report-direct-answer b{color:#087e78}.report-code{grid-column:1/-1;margin:7px 0 0;background:#142631;color:#e2eef0;border-radius:8px;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.6 Consolas,monospace}</style>
+<style>
+/* LIGHT MODE */
+:root {
+    --ink: #17343d;
+    --teal: #087e78;
+    --muted: #6b7d85;
+    --line: #dbe5e7;
+    --bg: #f2f7f6;
+    --card: #ffffff;
+    --panel: #ffffff;
+    --panel-2: #eff7f6;
+    --accent-soft: #e5f1ef;
+}
+
+/* DARK MODE */
+html[data-theme="dark"] {
+    --ink: #d4d7db;
+    --teal: #6b9f9b;
+    --muted: #9ba5ae;
+    --line: #343b43;
+    --bg: #0f1114;
+    --card: #171a1e;
+    --panel: #171a1e;
+    --panel-2: #1d2126;
+    --accent-soft: #23282e;
+}
+
+body {
+    background: var(--bg);
+    color: var(--ink);
+}
+
+header {
+    background: var(--panel);
+    color: var(--ink);
+    border-bottom: 1px solid var(--line);
+}
+
+.card, .authcard {
+    background: var(--card);
+    color: var(--ink);
+    border-color: var(--line);
+}
+
+.hero, .quickstep {
+    background: var(--panel-2);
+    border-color: var(--line);
+}
+
+input, select, .context-input {
+    background: var(--panel-2);
+    color: var(--ink);
+    border-color: var(--line);
+}
+
+.prompt, .banner, .result, .detect-status,
+.ai-panel, .mentorTip, .test {
+    background: var(--panel-2);
+    color: var(--ink);
+    border-color: var(--line);
+}
+
+.test.good {
+    background: var(--panel-2);
+    color: var(--ink);
+}
+
+.test.bad {
+    background: var(--panel-2);
+    color: var(--ink);
+}
+
+.report-direct-answer {
+    background: var(--panel);
+    color: var(--ink);
+    border-color: var(--line);
+}
+
+button {
+    background: var(--accent-soft);
+    color: var(--ink);
+}
+
+button.primary {
+    background: var(--teal);
+    color: white;
+}
+
+a {
+    color: var(--teal);
+}
+
+#themeToggle {
+    background: var(--card);
+    color: var(--ink);
+    border: 1px solid var(--line);
+}
+
+
+
+#themeToggle {
+    position: fixed;
+    top: 15px;
+    right: 20px;
+    z-index: 9999;
+    padding: 10px 16px;
+    border-radius: 25px;
+    border: 1px solid var(--line);
+    background: var(--card);
+    color: var(--ink);
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+</style>
+</head>
+<body>
+<button id="themeToggle" type="button">🌙 Dark Mode</button>
 <header><div class="brand">◉ Mentor <span style="font-weight:400;color:#c7d9db">· AI Coding Tutor</span></div><div id="account" class="account hidden"><span id="greeting"></span><button id="logout">Log out</button></div></header>
 <section id="auth" class="auth"><div class="authcard"><h1 style="font-size:24px">Welcome to Mentor</h1><p class="sub">Sign in to keep your practice progress.</p><div class="authTabs"><button id="loginTab" class="active">Log in</button><button id="registerTab">Create account</button></div><form id="authForm"><label class="label">Username</label><input id="username" minlength="3" maxlength="32" autocomplete="username" required><label class="label">Password</label><input id="password" type="password" minlength="8" autocomplete="current-password" required><button id="authSubmit" type="submit" class="primary" style="width:100%;margin:8px 0">Log in</button></form><div id="authmsg" class="authmsg"></div><div class="muted">Accounts and practice history are saved on this computer.</div></div></section>
+
+<main id="adminDashboard" class="hidden">
+    <div class="hero">
+        <h1>Admin Dashboard</h1>
+        <p>Welcome, Admin! Manage users and monitor account activity.</p>
+    </div>
+
+    <div class="layout">
+        <section class="card">
+            <h2>Dashboard Overview</h2>
+            <h3>Total Registered Users</h3>
+            <h1 id="totalUsers">Loading...</h1>
+        </section>
+
+        <section class="card">
+            <h2>Registered Users</h2>
+            <div id="adminUsers">Loading users...</div>
+        </section>
+
+        <section class="card">
+            <h2>Login & Logout Activity</h2>
+            <div id="adminActivity">Loading activity...</div>
+            <button id="refreshAdmin" type="button">Refresh Activity</button>
+        </section>
+    </div>
+</main>
 <main id="dashboard" class="hidden">
     <div class="hero">
         <p class="eyebrow">MENTOR · STUDENT DASHBOARD</p>
@@ -47,6 +199,15 @@
             <h3>Recent Submissions</h3>
             <div id="dashboardHistory">Loading your submissions...</div>
 
+<h3>Account Activity</h3>
+<div id="loginHistory" class="recent">
+    Loading account activity...
+</div>
+<button id="refreshLoginHistory" type="button">
+    Refresh Activity
+</button>
+
+
             <button id="startCoding" class="primary">
                 Start Coding →
             </button>
@@ -57,30 +218,74 @@
 <section class="card"><div class="row"><div><h2 id="editorTitle">2. Write your answer</h2><div class="muted" id="editorHint">Use the sample problem on the left. You can add more details above.</div></div></div><label class="label" id="taskContextLabel" for="taskContext">Anything else about this sample problem? (optional)</label><textarea id="taskContext" class="context-input" rows="4" placeholder="Add teacher instructions or explain what part is confusing."></textarea><div class="muted">When local AI is ready, Mentor uses it to explain code, give hints, and suggest solutions.</div><div id="taskContextHelp" class="section-note">The selected sample problem is already included. Add any extra details here.</div><textarea id="code" spellcheck="false" aria-label="Your code" placeholder="Paste your code here…"></textarea><div id="detectedLanguage" class="detect-status hidden" aria-live="polite">Paste code and Mentor will identify the language.</div><div id="challengeButtons" class="buttons"><button id="run" class="primary">Check my code</button><button id="hint">Give me a hint (0/3)</button><button id="answer" class="dark">Show me an example answer</button></div><div id="checkHelp" class="section-note">The checker runs a single console program against this practice problem’s sample inputs. It needs the selected language’s compiler or interpreter; it is not a general runner for websites, graphical apps, or multi-file projects.</div><div id="freeControls" class="hidden"><label class="label" for="question">What do you want Mentor to explain? (optional)</label><input id="question" placeholder="e.g. Trace the loop with input 5"><div class="buttons"><button id="analyze" class="primary">Explain my code</button></div><div id="socraticPanel" class="prompt hidden"><b>Think it through with Mentor</b><p id="socraticCoachNote" class="muted"></p><p id="socraticQuestion"></p><p id="socraticHint" class="muted"></p><label class="label" for="socraticReply">Your thinking (optional)</label><input id="socraticReply" placeholder="Share what you think happens next"><div class="buttons"><button id="continueSocratic" class="dark">Continue Socratic dialogue</button></div></div></div><div id="result" class="result"><b id="resultTitle"></b><p id="resultText"></p><div id="scoreBadge" class="scoreBadge hidden"></div><div id="tests"></div><div id="mentorTip" class="mentorTip hidden"><b>Mentor’s next step</b><p id="mentorTipText"></p></div><div id="analysisDetails"></div></div><div class="banner">Your code only runs when you click Check my code. In Understand my own code mode, Mentor reads it but does not run it.</div><h3>Recent attempts</h3><div id="history" class="recent">No attempts yet.</div><div class="ai-panel" aria-live="polite"><div><b>Free local AI (Ollama)</b><div id="aiNote" class="ai-status">Checking local AI…</div></div><button id="checkAI" type="button">Check local AI</button><div class="ai-help">Install <a href="https://ollama.com/download/windows" target="_blank" rel="noopener">Ollama for Windows</a>, then open PowerShell and run <code>ollama pull qwen2.5-coder:3b</code>. Once connected, ask about any listed language with or without code. AI answers can still need review. The model downloads about 1.9 GB once and then runs on your computer. No API key or per-request charge.</div></div></section></div><div class="foot">A friendly place to learn programming, one step at a time.</div></main>
 <script>
 const $=id=>document.getElementById(id);let mode='login',problemData={},languageInfo=[],hintLevel=0,attemptNo=0,autoLanguage=false,socraticStep=0,detectTimer=null,detectSequence=0;
-function api(path,data,method){return fetch(path,{method:method||'POST',headers:{'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined}).then(async r=>{let j=await r.json();if(!r.ok)throw Error(j.error||'Request failed');return j})}
+
+function api(path, data, method) {
+    return fetch(path, {
+        method: method || 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: data ? JSON.stringify(data) : undefined
+    }).then(async r => {
+        const text = await r.text();
+        let j;
+
+        try {
+            j = JSON.parse(text);
+        } catch (error) {
+            console.error("Server response:", text);
+            throw new Error("Server returned HTML instead of JSON. Check Flask terminal.");
+        }
+
+        if (!r.ok) {
+            throw new Error(j.error || 'Request failed');
+        }
+
+        return j;
+    });
+}
+
 function setAuthMode(m){mode=m;$('loginTab').className=m==='login'?'active':'';$('registerTab').className=m==='register'?'active':'';$('authSubmit').textContent=m==='login'?'Log in':'Create account';$('password').autocomplete=m==='login'?'current-password':'new-password';$('authmsg').textContent=''}
 $('loginTab').onclick=()=>setAuthMode('login');$('registerTab').onclick=()=>setAuthMode('register');
-$('authForm').onsubmit=async e=>{e.preventDefault();$('authSubmit').disabled=true;$('authmsg').textContent='';try{let j=await api('/api/'+mode,{username:$('username').value,password:$('password').value});await signedIn(j.username)}catch(x){$('authmsg').textContent=x.message}finally{$('authSubmit').disabled=false}};
+
+$('authForm').onsubmit = async e => {
+    e.preventDefault();
+    $('authSubmit').disabled = true;
+    $('authmsg').textContent = '';
+
+    try {
+        let j = await api('/api/' + mode, {
+            username: $('username').value,
+            password: $('password').value
+        });
+
+        await signedIn(j.username, j.role);
+
+    } catch (x) {
+        $('authmsg').textContent = x.message;
+    } finally {
+        $('authSubmit').disabled = false;
+    }
+};
+
 function language(){return $('language').value}function question(){return $('problem').value}function hintLimit(){return Number($('hintLimit').value)||3}function previewProblemId(){let selected=question();if(selected!=='palindrome'&&selected!=='numeric_palindrome')return selected;let extra=$('taskContext').value.toLowerCase(),code=$('code').value;let numeric=/\b(numbers?|numeric|numerical|integers?|digits?)\b/.test(extra),text=/\b(strings?|text|words?|characters?)\b/.test(extra),excludeText=/\b(not|no|without|exclude|excluding|ignore|instead of|rather than)\b.{0,35}\b(strings?|text|words?|characters?)\b/.test(extra),excludeNumber=/\b(not|no|without|exclude|excluding|ignore|instead of|rather than)\b.{0,35}\b(numbers?|numeric|numerical|integers?|digits?)\b/.test(extra),numberOnly=/\b(numbers?|numeric|numerical|integers?|digits?)\s+only\b/.test(extra),textOnly=/\b(strings?|text|words?|characters?)\s+only\b/.test(extra);if(numeric&&(!text||numberOnly||excludeText))return 'numeric_palindrome';if(text&&(!numeric||textOnly||excludeNumber))return 'palindrome';if(!numeric&&!text&&(/\bscanf\s*\([^)]*%[diu]/i.test(code)||/\bnextInt\s*\(|\bInteger\.parseInt\s*\(|\bint\s*\(\s*(?:input|readline)\s*\(/i.test(code)))return 'numeric_palindrome';return selected}function updateProblemPreview(){let p=problemData[previewProblemId()];if(!p)return;$('title').textContent=p.title;$('description').textContent=p.description;$('inputFormat').textContent=p.input;$('example').textContent=p.example}function problemContext(){let extra=$('taskContext').value.trim();let p=problemData[question()];let base=$('mode').value==='challenge'&&p?p.description+' Input format: '+p.input+' Example: '+p.example:'';return [base,extra].filter(Boolean).join('\nAdditional context:\n')}
-async function signedIn(username){
+
+async function signedIn(username, role = 'student') {
     $('auth').classList.add('hidden');
     $('workspace').classList.add('hidden');
-
-    $('dashboard').classList.remove('hidden');
+    $('dashboard').classList.add('hidden');
+    $('adminDashboard').classList.add('hidden');
     $('account').classList.remove('hidden');
 
-    $('dashboardGreeting').textContent='Welcome, '+username+'!';
-
-    await loadDashboard();
+    if (role === 'admin') {
+        $('adminDashboard').classList.remove('hidden');
+        $('dashboardGreeting').textContent = 'Welcome, Admin!';
+        await loadAdminDashboard();
+    } else {
+        $('dashboard').classList.remove('hidden');
+        $('dashboardGreeting').textContent = 'Welcome, ' + username + '!';
+        await loadDashboard();
+    }
 }
-$('startCoding').addEventListener('click', async () => {
-    $('dashboard').classList.add('hidden');
-    $('workspace').classList.remove('hidden');
 
-    await loadLanguages();
-    await loadProblems();
-    await loadHistory();
-});
 $('logout').onclick=async()=>{await api('/api/logout',{},'POST');$('workspace').classList.add('hidden');$('account').classList.add('hidden');$('auth').classList.remove('hidden');$('password').value='';setAuthMode('login')};
 function show(title,text,tests,details){
 $('resultTitle').textContent=title||'Mentor';$('resultText').textContent=text||'';
@@ -194,6 +399,206 @@ $('run').onclick=async()=>{let b=$('run');b.disabled=true;try{let j=await api('/
 $('answer').onclick=async()=>{let b=$('answer');b.disabled=true;try{let j=await api('/api/answer',{problem:question(),language:language(),problem_statement:problemContext()});$('code').value=j.answer;show(j.source==='ai'?'AI solution':'Offline reference solution',j.explanation)}catch(e){show('Solution unavailable',e.message)}finally{b.disabled=false}};
 $('analyze').onclick=async()=>{let b=$('analyze');b.disabled=true;try{let source=$('code').value;let j=await api('/api/analyze',{code:source,language:language(),question:$('question').value,problem_statement:problemContext()});let a=j.analysis;socraticStep=0;$('socraticQuestion').textContent=a.socratic_question||'What do you think this code does?';$('socraticHint').textContent=a.socratic_hint||'Start at the entry point and trace one input.';$('socraticCoachNote').textContent='';$('socraticReply').value='';$('socraticPanel').classList.toggle('hidden',!source.trim());show('Mentor’s explanation','',null,a)}catch(e){show('Analysis unavailable',e.message)}finally{b.disabled=false}};
 $('continueSocratic').onclick=async()=>{let b=$('continueSocratic');b.disabled=true;try{let j=await api('/api/socratic',{code:$('code').value,language:language(),question:$('question').value,problem_statement:problemContext(),previous_question:$('socraticQuestion').textContent,learner_response:$('socraticReply').value,step:socraticStep+1});let d=j.dialogue;socraticStep=d.step;$('socraticCoachNote').textContent=(d.coach_note||'')+(d.ai_error?' AI connection note: '+d.ai_error:'');$('socraticQuestion').textContent=d.question||'';$('socraticHint').textContent=d.hint||'';$('socraticReply').value=''}catch(e){$('socraticCoachNote').textContent=e.message}finally{b.disabled=false}};
-async function loadHistory(){try{let j=await api('/api/history',null,'GET');$('history').textContent=j.rows.length?j.rows.slice(0,8).map(x=>(x.passed?'✓':'↻')+' '+((problemData[x.problem]&&problemData[x.problem].title)||x.problem)+' · '+x.language+' · '+x.score+'/100 · '+x.hints+'/'+x.hint_limit+' hints').join('\n'):'No attempts yet.';$('attemptCount').textContent='Attempt history is saved to your account.'}catch(e){$('attemptCount').textContent=e.message}}
-(async()=>{try{let j=await api('/api/me',null,'GET');if(j.authenticated)await signedIn(j.username)}catch(e){$('authmsg').textContent='Start the app server, then refresh this page.'}})();
-</script></body></html>
+
+
+async function loadHistory() {
+    try {
+        let j = await api('/api/history', null, 'GET');
+
+        $('history').textContent = j.rows.length
+            ? j.rows.slice(0, 8).map(x =>
+                (x.passed ? '✓' : '↻') + ' ' +
+                ((problemData[x.problem] && problemData[x.problem].title) || x.problem) +
+                ' · ' + x.language +
+                ' · ' + x.score + '/100' +
+                ' · ' + x.hints + '/' + x.hint_limit + ' hints'
+            ).join('\n')
+            : 'No attempts yet.';
+
+        $('attemptCount').textContent =
+            'Attempt history is saved to your account.';
+
+    } catch (e) {
+        $('attemptCount').textContent = e.message;
+    }
+}
+
+
+// ADMIN DASHBOARD
+async function loadAdminDashboard() {
+    try {
+        const j = await api('/api/admin/dashboard', null, 'GET');
+
+        $('totalUsers').textContent = j.total_users;
+
+        const usersBox = $('adminUsers');
+        usersBox.replaceChildren();
+
+        j.users.forEach(user => {
+            const entry = document.createElement('div');
+            entry.style.padding = '10px 0';
+            entry.style.borderBottom = '1px solid var(--line)';
+            entry.textContent = user.username + ' — ' + user.role;
+            usersBox.appendChild(entry);
+        });
+
+        const activityBox = $('adminActivity');
+        activityBox.replaceChildren();
+
+        if (!j.activity.length) {
+            activityBox.textContent = 'No login activity yet.';
+        }
+
+        j.activity.forEach(item => {
+            const entry = document.createElement('div');
+            entry.style.padding = '12px 0';
+            entry.style.borderBottom = '1px solid var(--line)';
+
+            entry.textContent =
+                item.username +
+                ' | Login: ' + new Date(item.login_time).toLocaleString() +
+                ' | Logout: ' +
+                (item.logout_time
+                    ? new Date(item.logout_time).toLocaleString()
+                    : 'Not logged out') +
+                ' | ' + item.status;
+
+            activityBox.appendChild(entry);
+        });
+
+    } catch (e) {
+        $('adminActivity').textContent = 'Error: ' + e.message;
+    }
+}
+
+$('refreshAdmin').onclick = loadAdminDashboard;
+
+
+// LOGIN DASHBOARD REDIRECTION
+async function signedIn(username, role = 'student') {
+    $('auth').classList.add('hidden');
+    $('workspace').classList.add('hidden');
+    $('dashboard').classList.add('hidden');
+    $('adminDashboard').classList.add('hidden');
+    $('account').classList.remove('hidden');
+
+    if (role === 'admin') {
+        $('adminDashboard').classList.remove('hidden');
+        await loadAdminDashboard();
+    } else {
+        $('dashboard').classList.remove('hidden');
+        $('dashboardGreeting').textContent = 'Welcome, ' + username + '!';
+        await loadDashboard();
+    }
+}
+
+
+$('refreshLoginHistory').onclick = loadLoginHistory;
+
+// STUDENT DASHBOARD DATA
+async function loadLoginHistory() {
+    try {
+        const j = await api('/api/login-history', null, 'GET');
+        const box = $('loginHistory');
+        box.replaceChildren();
+
+        if (!j.history || !j.history.length) {
+            box.textContent = 'No account activity yet.';
+            return;
+        }
+
+        j.history.forEach(item => {
+            const row = document.createElement('div');
+            row.style.padding = '8px 0';
+            row.style.borderBottom = '1px solid var(--line)';
+            row.textContent =
+                'Login: ' + new Date(item.login_time).toLocaleString() +
+                ' | Logout: ' +
+                (item.logout_time
+                    ? new Date(item.logout_time).toLocaleString()
+                    : 'Still active') +
+                ' | ' + item.status;
+            box.appendChild(row);
+        });
+    } catch (e) {
+        $('loginHistory').textContent = e.message;
+    }
+}
+
+async function loadDashboard() {
+    try {
+        const j = await api('/api/history', null, 'GET');
+        const rows = j.rows || [];
+        const solved = rows.filter(row => row.passed).length;
+        const hints = rows.reduce((sum, row) => sum + (Number(row.hints) || 0), 0);
+
+        $('totalAttempts').textContent = rows.length;
+        $('solvedAttempts').textContent = solved;
+        $('successRate').textContent =
+            (rows.length ? Math.round((solved / rows.length) * 100) : 0) + '%';
+        $('totalHints').textContent = hints;
+
+        const historyBox = $('dashboardHistory');
+        historyBox.replaceChildren();
+
+        if (!rows.length) {
+            historyBox.textContent = 'No submissions yet. Start coding to see your progress.';
+        } else {
+            rows.slice(0, 5).forEach(row => {
+                const entry = document.createElement('div');
+                entry.style.padding = '8px 0';
+                entry.style.borderBottom = '1px solid var(--line)';
+                entry.textContent =
+                    (row.passed ? '✓ ' : '↻ ') +
+                    ((problemData[row.problem] && problemData[row.problem].title) || row.problem) +
+                    ' · ' + row.language + ' · ' + row.score + '/100';
+                historyBox.appendChild(entry);
+            });
+        }
+
+        await loadLoginHistory();
+    } catch (e) {
+        $('dashboardHistory').textContent = e.message;
+    }
+}
+
+$('refreshLoginHistory').onclick = loadLoginHistory;
+
+$('startCoding').onclick = async () => {
+    $('dashboard').classList.add('hidden');
+    $('workspace').classList.remove('hidden');
+    try {
+        await loadLanguages();
+        await loadProblems();
+        await loadHistory();
+        await loadAIStatus();
+        setTutorMode();
+    } catch (e) {
+        show('Could not load the coding workspace', e.message);
+    }
+};
+
+// LIGHT / DARK MODE
+const themeButton = document.getElementById('themeToggle');
+
+function applyTheme(theme) {
+    document.documentElement.setAttribute('data-theme', theme);
+    themeButton.textContent =
+        theme === 'dark' ? '☀️ Light Mode' : '🌙 Dark Mode';
+    localStorage.setItem('mentorTheme', theme);
+}
+
+const savedTheme = localStorage.getItem('mentorTheme') || 'light';
+applyTheme(savedTheme);
+
+themeButton.onclick = () => {
+    const currentTheme =
+        document.documentElement.getAttribute('data-theme');
+    applyTheme(currentTheme === 'dark' ? 'light' : 'dark');
+};
+
+(async()=>{try{let j=await api('/api/me',null,'GET');if(j.authenticated) await signedIn(j.username, j.role);}catch(e){$('authmsg').textContent='Start the app server, then refresh this page.'}})();
+
+</script>
+</body>
+</html>

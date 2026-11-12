@@ -223,30 +223,59 @@ def natural_boolean_output(actual,problem):
  matches.extend((m.start(),True) for m in re.finditer(positive_pattern,text))
  if matches:return max(matches,key=lambda item:item[0])[1]
  return None
-def outputs_match(actual,expected,problem=None):
- # Ignore harmless labels and punctuation around the answer (for example,
- # "The largest value is 9" or "Answer: true"), while still checking the
- # answer at the end of the output. Multi-value answers must match in order.
- token_pattern=r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?|[a-z0-9_]+(?:'[a-z0-9_]+)?"
- actual_tokens=re.findall(token_pattern,output_norm(actual))
- expected_tokens=re.findall(token_pattern,output_norm(expected))
- if problem=="is_even" and output_norm(expected) in ("even","odd"):
-  natural=natural_boolean_output(actual,problem)
-  if natural is not None:return ("even" if natural else "odd")==output_norm(expected)
- if problem and output_norm(expected) in ("true","false"):
-  natural=natural_boolean_output(actual,problem)
-  if natural is not None:return natural == (output_norm(expected)=="true")
- if not expected_tokens:return not actual_tokens
- if len(actual_tokens)<len(expected_tokens):return False
- actual_tokens=actual_tokens[-len(expected_tokens):]
- for actual_token,expected_token in zip(actual_tokens,expected_tokens):
-  if actual_token==expected_token:continue
-  try:
-   actual_number=Decimal(actual_token);expected_number=Decimal(expected_token)
-  except InvalidOperation:return False
-  if not actual_number.is_finite() or not expected_number.is_finite():return False
-  if abs(actual_number-expected_number)>Decimal("1e-9"):return False
- return True
+
+def outputs_match(actual, expected, problem=None):
+    if isinstance(actual, bytes):
+        actual = actual.decode("utf-8", errors="replace")
+
+    if isinstance(expected, bytes):
+        expected = expected.decode("utf-8", errors="replace")
+
+    # Extract answer tokens
+    token_pattern = r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?|[a-z0-9_]+(?:'[a-z0-9_]+)?"
+
+    actual_tokens = re.findall(token_pattern, output_norm(actual))
+    expected_tokens = re.findall(token_pattern, output_norm(expected))
+
+    # Handle even/odd answers
+    if problem == "is_even" and output_norm(expected) in ("even", "odd"):
+        natural = natural_boolean_output(actual, problem)
+        if natural is not None:
+            return ("even" if natural else "odd") == output_norm(expected)
+
+    # Handle true/false answers
+    if problem and output_norm(expected) in ("true", "false"):
+        natural = natural_boolean_output(actual, problem)
+        if natural is not None:
+            return natural == (output_norm(expected) == "true")
+
+    if not expected_tokens:
+        return not actual_tokens
+
+    if len(actual_tokens) < len(expected_tokens):
+        return False
+
+    # Compare final answer tokens in order
+    actual_tokens = actual_tokens[-len(expected_tokens):]
+
+    for actual_token, expected_token in zip(actual_tokens, expected_tokens):
+        if actual_token == expected_token:
+            continue
+
+        try:
+            actual_number = Decimal(actual_token)
+            expected_number = Decimal(expected_token)
+        except InvalidOperation:
+            return False
+
+        if not actual_number.is_finite() or not expected_number.is_finite():
+            return False
+
+        if abs(actual_number - expected_number) > Decimal("1e-9"):
+            return False
+
+    return True
+
 def explain_test_result(problem,actual,passed,expected=None):
  if passed:return "This example matches the expected answer."
  if problem=="anagram" and re.search(r"\bpalindrom",actual,re.I):
@@ -287,80 +316,226 @@ def resolve_problem_variant(problem,context,source=""):
  if not number and not text and code_uses_numeric_palindrome_input(source):return "numeric_palindrome"
  return problem
 
-def run_challenge(language,problem,source,context=""):
- problem=resolve_problem_variant(problem,context,source)
- if language not in LANGUAGE_META:return {"ok":False,"kind":"runtime","message":"Unknown language.","tests":[]}
- if not source or not source.strip():return {"ok":False,"kind":"empty","message":"Paste your code into the editor first, then check it again.","tests":[]}
- if language=="sql":return {"ok":False,"kind":"unsupported","message":"SQL can be explained in Understand my own code mode. Sample checks currently run programs that read input and print output.","tests":[]}
- tools=tool_paths(language)
- if not all(tools):
-  status=next((x for x in language_status() if x["id"]==language),None)
-  return {"ok":False,"kind":"setup","message":(status or {}).get("needs","Install the required language tools and restart Mentor."),"tests":[]}
- if language=="fsharp":
-  if not dotnet_sdk_versions(tools[0]):return {"ok":False,"kind":"runtime","message":"Install the .NET SDK to run F# scripts.","tests":[]}
- if len(source)>30000:return {"ok":False,"kind":"safety","message":"Code is too large for this practice runner.","tests":[]}
- cases=PROBLEMS[problem]["tests"];checks=[]
- temp_root=ROOT/"runtime-tmp";temp_root.mkdir(exist_ok=True)
- with tempfile.TemporaryDirectory(prefix="mentor-",dir=temp_root) as td:
-  FRAME_MAP={"python":"main.py","javascript":"main.js","typescript":"main.ts","java":"Main.java","c":"main.c","cpp":"main.cpp","csharp":"Program.cs","go":"main.go","rust":"main.rs","php":"main.php","ruby":"main.rb","kotlin":"Main.kt","swift":"main.swift","dart":"main.dart","perl":"main.pl","r":"main.R","bash":"main.sh","fortran":"main.f90","pascal":"main.pas","julia":"main.jl","scala":"main.scala","lua":"main.lua","haskell":"Main.hs","zig":"main.zig","objective_c":"main.m","fsharp":"main.fsx","ocaml":"main.ml","clojure":"main.clj","elixir":"main.exs","nim":"main.nim","d":"main.d","crystal":"main.cr","cobol":"main.cob","powershell":"main.ps1","mojo":"main.mojo","v":"main.v","odin":"main.odin"}
-  d=Path(td);src=d/FRAME_MAP[language]
-  src.write_text(source,encoding="utf-8")
-  compile_cmd=None;exec_base=None
-  if language=="python":exec_base=[tools[0],"-I","-S",str(src)]
-  elif language=="javascript":exec_base=[tools[0],"--max-old-space-size=128",str(src)]
-  elif language=="typescript":compile_cmd=[tools[0],"--skipLibCheck","--target","ES2022","--module","commonjs","--outDir",str(d/"out"),str(src)];exec_base=[tools[1],"--max-old-space-size=128",str(d/"out"/"main.js")]
-  elif language=="java":compile_cmd=[tools[0],"-d",str(d),str(src)];exec_base=[tools[1],"-cp",str(d),"Main"]
-  elif language=="c":compile_cmd=[tools[0],"-std=c11","-O2",str(src),"-o",str(d/"main.exe")];exec_base=[str(d/"main.exe")]
-  elif language=="cpp":compile_cmd=[tools[0],"-std=c++17","-O2",str(src),"-o",str(d/"main.exe")];exec_base=[str(d/"main.exe")]
-  elif language=="csharp":
-   majors=[int(x.split(".")[0]) for x in dotnet_sdk_versions(tools[0])]
-   if not majors:return {"ok":False,"kind":"runtime","message":"Install a .NET SDK (not only the runtime) to check C# code.","tests":[]}
-   (d/"Main.csproj").write_text(f"<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net{max(majors)}.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>disable</Nullable></PropertyGroup></Project>",encoding="utf-8")
-   compile_cmd=[tools[0],"build",str(d/"Main.csproj"),"-o",str(d/"out"),"--nologo","--verbosity","quiet"];exec_base=[tools[0],str(d/"out"/"Main.dll")]
-  elif language=="go":compile_cmd=[tools[0],"build","-o",str(d/"main.exe"),str(src)];exec_base=[str(d/"main.exe")]
-  elif language=="rust":compile_cmd=[tools[0],str(src),"-O","-o",str(d/"main.exe")];exec_base=[str(d/"main.exe")]
-  elif language=="kotlin":compile_cmd=[tools[0],str(src),"-include-runtime","-d",str(d/"main.jar")];exec_base=[tools[1],"-jar",str(d/"main.jar")]
-  elif language=="fortran":compile_cmd=[tools[0],"-O2",str(src),"-o",str(d/"main.exe")];exec_base=[str(d/"main.exe")]
-  elif language=="pascal":compile_cmd=[tools[0],"-O2","-o"+str(d/"main.exe"),str(src)];exec_base=[str(d/"main.exe")]
-  elif language=="haskell":compile_cmd=[tools[0],"-O2","-o",str(d/"main.exe"),str(src)];exec_base=[str(d/"main.exe")]
-  elif language=="zig":compile_cmd=[tools[0],"build-exe",str(src),"-O","ReleaseFast","-femit-bin="+str(d/"main.exe")];exec_base=[str(d/"main.exe")]
-  elif language=="objective_c":compile_cmd=[tools[0],"-x","objective-c","-O2",str(src),"-o",str(d/"main.exe")];exec_base=[str(d/"main.exe")]
-  elif language=="nim":compile_cmd=[tools[0],"c","--hints:off","--warnings:off","--out:"+str(d/"main.exe"),str(src)];exec_base=[str(d/"main.exe")]
-  elif language=="d":
-   if Path(tools[0]).name.lower().startswith("dmd"):compile_cmd=[tools[0],"-of="+str(d/"main.exe"),str(src)]
-   else:compile_cmd=[tools[0],"-O2",str(src),"-o",str(d/"main.exe")]
-   exec_base=[str(d/"main.exe")]
-  elif language=="cobol":compile_cmd=[tools[0],"-x","-free","-o",str(d/"main.exe"),str(src)];exec_base=[str(d/"main.exe")]
-  elif language=="v":compile_cmd=[tools[0],"-o",str(d/"main.exe"),str(src)];exec_base=[str(d/"main.exe")]
-  elif language in ("fsharp","ocaml","clojure","elixir","crystal","powershell","mojo","odin"):
-   exe=tools[0]
-   if language=="fsharp":exec_base=[exe,"fsi",str(src)]
-   elif language=="crystal":exec_base=[exe,"run",str(src)]
-   elif language=="powershell":exec_base=[exe,"-NoLogo","-NoProfile","-NonInteractive","-ExecutionPolicy","Bypass","-File",str(src)]
-   elif language=="mojo":exec_base=[exe,"run",str(src)]
-   elif language=="odin":exec_base=[exe,"run",str(src)]
-   else:exec_base=[exe,str(src)]
-  elif language in ("php","ruby","swift","dart","perl","r","bash","julia","scala","lua"):
-   exe=tools[0];exec_base=[exe,str(src)]
-  env=safe_env()
-  if compile_cmd:
-   try:
-    comp=subprocess.run(compile_cmd,capture_output=True,text=True,timeout=45,cwd=td,env=env)
-    if comp.returncode:
-     details=(comp.stderr or comp.stdout).strip().splitlines()
-     return {"ok":False,"kind":"syntax","message":"Compilation failed: "+" | ".join(details[-4:])[:900],"tests":[]}
-   except subprocess.TimeoutExpired:return {"ok":False,"kind":"runtime","message":"The compiler took too long. Check that the code is complete and try again.","tests":[]}
-   except OSError:return {"ok":False,"kind":"setup","message":"Mentor could not start the compiler. Check that it is installed and on PATH, then restart Mentor.","tests":[]}
-  for input_text,expected in cases:
-   try:
-    r=subprocess.run(exec_base,input=input_text,capture_output=True,text=True,timeout=3,cwd=td,env=env)
-    actual=r.stdout.strip() if r.returncode==0 else ((r.stderr or r.stdout).strip().splitlines()[-1] if (r.stderr or r.stdout).strip() else "Program exited with an error")
-    passed=r.returncode==0 and outputs_match(actual,expected,problem)
-    checks.append({"input":input_text.strip().replace("\n"," | "),"expected":expected,"actual":actual[:500],"passed":passed,"explanation":explain_test_result(problem,actual,passed,expected) if r.returncode==0 else "The program did not finish normally for this example."})
-   except subprocess.TimeoutExpired:checks.append({"input":input_text.strip().replace("\n"," | "),"expected":expected,"actual":"The program took longer than 3 seconds.","passed":False,"explanation":"Your program started but did not finish within the time limit. Check for a loop that never ends."})
-   except OSError:return {"ok":False,"kind":"setup","message":"Mentor could not start the program. Check the selected language tools and restart Mentor.","tests":checks}
- count=sum(x["passed"] for x in checks)
- return {"ok":count==len(checks),"kind":"success" if count==len(checks) else "logic","message":f"{count} of {len(checks)} sample tests passed.","tests":checks}
+
+def run_challenge(language, problem, source, context=""):
+    problem = resolve_problem_variant(problem, context, source)
+
+    if language not in LANGUAGE_META:
+        return {"ok": False, "kind": "runtime", "message": "Unknown language.", "tests": []}
+
+    if not source or not source.strip():
+        return {"ok": False, "kind": "empty", "message": "Paste your code into the editor first, then check it again.", "tests": []}
+
+    if language == "sql":
+        return {"ok": False, "kind": "unsupported", "message": "SQL can be explained in Understand my own code mode. Sample checks currently run programs that read input and print output.", "tests": []}
+
+    tools = tool_paths(language)
+
+    if not all(tools):
+        status = next((x for x in language_status() if x["id"] == language), None)
+        return {"ok": False, "kind": "setup", "message": (status or {}).get("needs", "Install the required language tools and restart Mentor."), "tests": []}
+
+    if language == "fsharp":
+        if not dotnet_sdk_versions(tools[0]):
+            return {"ok": False, "kind": "runtime", "message": "Install the .NET SDK to run F# scripts.", "tests": []}
+
+    if len(source) > 30000:
+        return {"ok": False, "kind": "safety", "message": "Code is too large for this practice runner.", "tests": []}
+
+    cases = PROBLEMS[problem]["tests"]
+    checks = []
+
+    temp_root = ROOT / "runtime-tmp"
+    temp_root.mkdir(exist_ok=True)
+
+    with tempfile.TemporaryDirectory(prefix="mentor-", dir=temp_root) as td:
+        FRAME_MAP = {
+            "python": "main.py", "javascript": "main.js", "typescript": "main.ts",
+            "java": "Main.java", "c": "main.c", "cpp": "main.cpp",
+            "csharp": "Program.cs", "go": "main.go", "rust": "main.rs",
+            "php": "main.php", "ruby": "main.rb", "kotlin": "Main.kt",
+            "swift": "main.swift", "dart": "main.dart", "perl": "main.pl",
+            "r": "main.R", "bash": "main.sh", "fortran": "main.f90",
+            "pascal": "main.pas", "julia": "main.jl", "scala": "main.scala",
+            "lua": "main.lua", "haskell": "Main.hs", "zig": "main.zig",
+            "objective_c": "main.m", "fsharp": "main.fsx", "ocaml": "main.ml",
+            "clojure": "main.clj", "elixir": "main.exs", "nim": "main.nim",
+            "d": "main.d", "crystal": "main.cr", "cobol": "main.cob",
+            "powershell": "main.ps1", "mojo": "main.mojo", "v": "main.v",
+            "odin": "main.odin"
+        }
+
+        d = Path(td)
+        src = d / FRAME_MAP[language]
+        src.write_text(source, encoding="utf-8")
+
+        compile_cmd = None
+        exec_base = None
+
+        if language == "python":
+            exec_base = [tools[0], "-I", "-S", str(src)]
+        elif language == "javascript":
+            exec_base = [tools[0], "--max-old-space-size=128", str(src)]
+        elif language == "typescript":
+            compile_cmd = [tools[0], "--skipLibCheck", "--target", "ES2022", "--module", "commonjs", "--outDir", str(d / "out"), str(src)]
+            exec_base = [tools[1], "--max-old-space-size=128", str(d / "out" / "main.js")]
+        elif language == "java":
+            compile_cmd = [tools[0], "-d", str(d), str(src)]
+            exec_base = [tools[1], "-cp", str(d), "Main"]
+        elif language == "c":
+            compile_cmd = [tools[0], "-std=c11", "-O2", str(src), "-o", str(d / "main.exe")]
+            exec_base = [str(d / "main.exe")]
+        elif language == "cpp":
+            compile_cmd = [tools[0], "-std=c++17", "-O2", str(src), "-o", str(d / "main.exe")]
+            exec_base = [str(d / "main.exe")]
+        elif language == "csharp":
+            majors = [int(x.split(".")[0]) for x in dotnet_sdk_versions(tools[0])]
+            if not majors:
+                return {"ok": False, "kind": "runtime", "message": "Install a .NET SDK (not only the runtime) to check C# code.", "tests": []}
+            (d / "Main.csproj").write_text(
+                f'<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net{max(majors)}.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>disable</Nullable></PropertyGroup></Project>',
+                encoding="utf-8"
+            )
+            compile_cmd = [tools[0], "build", str(d / "Main.csproj"), "-o", str(d / "out"), "--nologo", "--verbosity", "quiet"]
+            exec_base = [tools[0], str(d / "out" / "Main.dll")]
+        elif language == "go":
+            compile_cmd = [tools[0], "build", "-o", str(d / "main.exe"), str(src)]
+            exec_base = [str(d / "main.exe")]
+        elif language == "rust":
+            compile_cmd = [tools[0], str(src), "-O", "-o", str(d / "main.exe")]
+            exec_base = [str(d / "main.exe")]
+        elif language == "kotlin":
+            compile_cmd = [tools[0], str(src), "-include-runtime", "-d", str(d / "main.jar")]
+            exec_base = [tools[1], "-jar", str(d / "main.jar")]
+        elif language == "fortran":
+            compile_cmd = [tools[0], "-O2", str(src), "-o", str(d / "main.exe")]
+            exec_base = [str(d / "main.exe")]
+        elif language == "pascal":
+            compile_cmd = [tools[0], "-O2", "-o" + str(d / "main.exe"), str(src)]
+            exec_base = [str(d / "main.exe")]
+        elif language == "haskell":
+            compile_cmd = [tools[0], "-O2", "-o", str(d / "main.exe"), str(src)]
+            exec_base = [str(d / "main.exe")]
+        elif language == "zig":
+            compile_cmd = [tools[0], "build-exe", str(src), "-O", "ReleaseFast", "-femit-bin=" + str(d / "main.exe")]
+            exec_base = [str(d / "main.exe")]
+        elif language == "objective_c":
+            compile_cmd = [tools[0], "-x", "objective-c", "-O2", str(src), "-o", str(d / "main.exe")]
+            exec_base = [str(d / "main.exe")]
+        elif language == "nim":
+            compile_cmd = [tools[0], "c", "--hints:off", "--warnings:off", "--out:" + str(d / "main.exe"), str(src)]
+            exec_base = [str(d / "main.exe")]
+        elif language == "d":
+            if Path(tools[0]).name.lower().startswith("dmd"):
+                compile_cmd = [tools[0], "-of=" + str(d / "main.exe"), str(src)]
+            else:
+                compile_cmd = [tools[0], "-O2", str(src), "-o", str(d / "main.exe")]
+            exec_base = [str(d / "main.exe")]
+        elif language == "cobol":
+            compile_cmd = [tools[0], "-x", "-free", "-o", str(d / "main.exe"), str(src)]
+            exec_base = [str(d / "main.exe")]
+        elif language == "v":
+            compile_cmd = [tools[0], "-o", str(d / "main.exe"), str(src)]
+            exec_base = [str(d / "main.exe")]
+        elif language in ("fsharp", "ocaml", "clojure", "elixir", "crystal", "powershell", "mojo", "odin"):
+            exe = tools[0]
+            if language == "fsharp":
+                exec_base = [exe, "fsi", str(src)]
+            elif language == "crystal":
+                exec_base = [exe, "run", str(src)]
+            elif language == "powershell":
+                exec_base = [exe, "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(src)]
+            elif language == "mojo":
+                exec_base = [exe, "run", str(src)]
+            elif language == "odin":
+                exec_base = [exe, "run", str(src)]
+            else:
+                exec_base = [exe, str(src)]
+        elif language in ("php", "ruby", "swift", "dart", "perl", "r", "bash", "julia", "scala", "lua"):
+            exec_base = [tools[0], str(src)]
+
+        env = safe_env()
+
+        if compile_cmd:
+            try:
+                comp = subprocess.run(
+                    compile_cmd,
+                    capture_output=True,
+                    text=True,
+                    timeout=45,
+                    cwd=td,
+                    env=env
+                )
+                if comp.returncode:
+                    details = (comp.stderr or comp.stdout).strip().splitlines()
+                    return {
+                        "ok": False,
+                        "kind": "syntax",
+                        "message": "Compilation failed: " + " | ".join(details[-4:])[:900],
+                        "tests": []
+                    }
+            except subprocess.TimeoutExpired:
+                return {"ok": False, "kind": "runtime", "message": "The compiler took too long. Check that the code is complete and try again.", "tests": []}
+            except OSError:
+                return {"ok": False, "kind": "setup", "message": "Mentor could not start the compiler. Check that it is installed and on PATH, then restart Mentor.", "tests": []}
+
+        for input_text, expected in cases:
+            try:
+                r = subprocess.run(
+                    exec_base,
+                    input=str(input_text),
+                    capture_output=True,
+                    text=True,
+                    timeout=3,
+                    cwd=td,
+                    env=env
+                )
+
+                stdout = r.stdout.strip()
+                stderr = r.stderr.strip()
+
+                actual = stdout if r.returncode == 0 else (
+                    stderr.splitlines()[-1] if stderr else "Program exited with an error"
+                )
+
+                passed = r.returncode == 0 and outputs_match(actual, expected, problem)
+
+                checks.append({
+                    "input": str(input_text).strip().replace("\n", " | "),
+                    "expected": str(expected),
+                    "actual": str(actual)[:500],
+                    "passed": bool(passed),
+                    "explanation": explain_test_result(problem, actual, passed, expected)
+                    if r.returncode == 0 else "The program did not finish normally for this example."
+                })
+
+            except subprocess.TimeoutExpired:
+                checks.append({
+                    "input": str(input_text).strip().replace("\n", " | "),
+                    "expected": str(expected),
+                    "actual": "The program took longer than 3 seconds.",
+                    "passed": False,
+                    "explanation": "Your program started but did not finish within the time limit. Check for an infinite loop."
+                })
+
+            except OSError as exc:
+                checks.append({
+                    "input": str(input_text).strip().replace("\n", " | "),
+                    "expected": str(expected),
+                    "actual": str(exc),
+                    "passed": False,
+                    "explanation": "Mentor could not start the selected language runtime."
+                })
+
+    count = sum(1 for item in checks if item["passed"])
+
+    return {
+        "ok": count == len(checks),
+        "kind": "success" if count == len(checks) else "logic",
+        "message": f"{count} of {len(checks)} sample tests passed.",
+        "tests": checks
+    }
+
 LANGUAGE_ALIASES={
  "py":"python","python3":"python","js":"javascript","node":"javascript","ts":"typescript","c++":"cpp","cc":"cpp","cxx":"cpp","c#":"csharp","cs":"csharp","golang":"go","rs":"rust","kt":"kotlin","m":"objective_c","objc":"objective_c","f#":"fsharp","fs":"fsharp","ex":"elixir","ps1":"powershell","pwsh":"powershell","pl":"perl","rscript":"r","hs":"haskell","ml":"ocaml","clj":"clojure","jl":"julia","f90":"fortran","pas":"pascal","nimrod":"nim","cr":"crystal","cob":"cobol","mojo":"mojo","odin":"odin","vlang":"v","sql":"sql"
 }
@@ -574,10 +749,64 @@ def hint_text(problem,language,level,limit,skill,previous,code="",problem_statem
 
 @app.get("/")
 def home():return send_from_directory(ROOT,"index.html")
+
+@app.get("/api/admin/dashboard")
+def admin_dashboard():
+    if not session.get("username"):
+        return jsonify(error="Please login first."), 401
+
+    if session.get("role") != "admin":
+        return jsonify(error="Admin access only."), 403
+
+    with connect() as c:
+        users = c.execute(
+            """SELECT id, username, role
+               FROM users
+               ORDER BY id"""
+        ).fetchall()
+
+        activity = c.execute(
+            """SELECT username, login_time, logout_time, status
+               FROM login_history
+               ORDER BY login_time DESC
+               LIMIT 100"""
+        ).fetchall()
+
+        total_users = c.execute(
+            "SELECT COUNT(*) AS total FROM users"
+        ).fetchone()["total"]
+
+    return jsonify(
+        total_users=total_users,
+        users=[
+            {
+                "id": u["id"],
+                "username": u["username"],
+                "role": u["role"]
+            }
+            for u in users
+        ],
+        activity=[
+            {
+                "username": a["username"],
+                "login_time": str(a["login_time"]),
+                "logout_time": str(a["logout_time"]) if a["logout_time"] else None,
+                "status": a["status"]
+            }
+            for a in activity
+        ]
+    )
+
 @app.get("/api/me")
 def me():
- if not session.get("username"):return jsonify(authenticated=False)
- return jsonify(authenticated=True,username=session["username"])
+    if not session.get("username"):
+        return jsonify(authenticated=False)
+
+    return jsonify(
+        authenticated=True,
+        username=session["username"],
+        role=session.get("role", "student")
+    )
 @app.post("/api/register")
 def register():
  d=request.get_json(force=True);username=str(d.get("username","")).strip();password=str(d.get("password",""))
@@ -593,20 +822,99 @@ def register():
  except psycopg2.IntegrityError:return jsonify(error="That username already exists. Log in or choose another."),409
  session.clear();session["username"]=username
  return jsonify(authenticated=True,username=username)
+
+
 @app.post("/api/login")
 def login():
- d=request.get_json(force=True);username=str(d.get("username","")).strip();password=str(d.get("password",""))
- with connect() as c:
-    user = c.execute(
-        "SELECT * FROM users WHERE username=%s",
-        (username,)
-    ).fetchone()
- if not user or not hmac.compare_digest(hash_password(password,user["salt"]),user["password_hash"]):return jsonify(error="Username or password is incorrect."),401
- session.clear();session["username"]=username
- return jsonify(authenticated=True,username=username)
+    d = request.get_json(force=True)
+    username = str(d.get("username", "")).strip()
+    password = str(d.get("password", ""))
+
+    with connect() as c:
+        user = c.execute(
+            "SELECT * FROM users WHERE username=%s",
+            (username,)
+        ).fetchone()
+
+        if not user or not hmac.compare_digest(
+            hash_password(password, user["salt"]),
+            user["password_hash"]
+        ):
+            return jsonify(error="Username or password is incorrect."), 401
+
+        # Save login activity
+        c.execute(
+            """INSERT INTO login_history (user_id, username)
+               VALUES (%s, %s)""",
+            (user["id"], username)
+        )
+
+        role = user.get("role", "student")
+
+    session.clear()
+    session["username"] = username
+    session["role"] = role
+
+    return jsonify(
+        authenticated=True,
+        username=username,
+        role=role
+    )
+
+
 @app.post("/api/logout")
-def logout():session.clear();return jsonify(ok=True)
-@app.get("/api/languages")
+def logout():
+    username = session.get("username")
+
+    if username:
+        with connect() as c:
+            c.execute(
+                """UPDATE login_history
+                   SET logout_time=CURRENT_TIMESTAMP,
+                       status='Logged Out'
+                   WHERE id = (
+                       SELECT id FROM login_history
+                       WHERE username=%s
+                       AND status='Active'
+                       AND logout_time IS NULL
+                       ORDER BY login_time DESC
+                       LIMIT 1
+                   )""",
+                (username,)
+            )
+
+    session.clear()
+    return jsonify(ok=True)
+
+@app.get("/api/login-history")
+def login_history():
+    username = session.get("username")
+
+    if not username:
+        return jsonify(error="Please login first."), 401
+
+    with connect() as c:
+        rows = c.execute(
+            """SELECT username, login_time, logout_time, status
+               FROM login_history
+               WHERE username=%s
+               ORDER BY login_time DESC
+               LIMIT 50""",
+            (username,)
+        ).fetchall()
+
+    history = [
+        {
+            "username": row["username"],
+            "login_time": str(row["login_time"]),
+            "logout_time": str(row["logout_time"]) if row["logout_time"] else None,
+            "status": row["status"]
+        }
+        for row in rows
+    ]
+
+    return jsonify(history=history)
+
 @auth_required
 def languages():return jsonify(languages=language_status())
 @app.post("/api/detect-language")
@@ -862,3 +1170,4 @@ if __name__ == "__main__":
     port = int(os.getenv("MENTOR_PORT", "8000"))
     print(f"Tutor running at http://127.0.0.1:{port}")
     app.run(host="127.0.0.1", port=port, debug=False)
+
