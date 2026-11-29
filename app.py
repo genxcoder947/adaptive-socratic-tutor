@@ -243,14 +243,18 @@ def output_norm(value):
 def natural_boolean_output(actual,problem):
  """Read the last clear true/false statement about this task's concept."""
  text=output_norm(actual)
- phrases={
-  "palindrome":(r"\b(?:is|are|looks like|seems to be)\s+(?:(?:a|an)\s+)?palindrome\b",r"\b(?:is not|isn't|isnt|not|never)\s+(?:(?:a|an)\s+)?palindrome\b"),
-  "numeric_palindrome":(r"\b(?:is|are|looks like|seems to be)\s+(?:(?:a|an)\s+)?palindrome\b",r"\b(?:is not|isn't|isnt|not|never)\s+(?:(?:a|an)\s+)?palindrome\b"),
-  "anagram":(r"\b(?:is|are|looks like|seems to be)\s+(?:(?:a|an)\s+)?anagrams?\b",r"\b(?:is not|isn't|isnt|are not|aren't|not|never)\s+(?:(?:a|an)\s+)?anagrams?\b"),
-  "prime":(r"\b(?:is|are|looks like|seems to be)\s+prime\b",r"\b(?:is not|isn't|isnt|not|never)\s+prime\b|\bcomposite\b"),
-  "leap_year":(r"\b(?:is|are|looks like|seems to be)\s+(?:a\s+)?leap\s+year\b",r"\b(?:is not|isn't|isnt|not|never)\s+(?:a\s+)?leap\s+year\b|\bcommon\s+year\b"),
-  "valid_parentheses":(r"\b(?:is|are|looks like|seems to be)\s+(?:balanced|valid)\b",r"\b(?:is not|isn't|isnt|not|never)\s+(?:balanced|valid)\b|\b(?:unbalanced|invalid)\b"),
+ # A bare concept word ("Palindrome", "Prime") counts as a positive answer
+ # unless it is part of a negated phrase ("Not Palindrome", "isn't prime").
+ concepts={
+  "palindrome":(r"palindromes?",""),
+  "numeric_palindrome":(r"palindromes?",""),
+  "anagram":(r"anagrams?",""),
+  "prime":(r"prime",r"|\bcomposite\b"),
+  "leap_year":(r"leap\s+year",r"|\bcommon\s+year\b"),
+  "valid_parentheses":(r"balanced|valid",r"|\b(?:unbalanced|invalid)\b"),
  }
+ negator=r"\b(?:is not|isn't|isnt|are not|aren't|not|never|no)\s+(?:(?:a|an)\s+)?"
+ phrases={key:(rf"\b(?:{word})\b",rf"{negator}(?:{word})\b{extra}") for key,(word,extra) in concepts.items()}
  if problem=="is_even":
   matches=[]
   for match in re.finditer(r"\b(?:(not|isn't|isnt|is\s+not)\s+)?(even|odd)\b",text):
@@ -260,8 +264,10 @@ def natural_boolean_output(actual,problem):
   return None
  if problem not in phrases:return None
  positive_pattern,negative_pattern=phrases[problem]
- matches=[(m.start(),False) for m in re.finditer(negative_pattern,text)]
- matches.extend((m.start(),True) for m in re.finditer(positive_pattern,text))
+ negatives=list(re.finditer(negative_pattern,text))
+ matches=[(m.start(),False) for m in negatives]
+ matches.extend((m.start(),True) for m in re.finditer(positive_pattern,text)
+                if not any(n.start()<=m.start()<n.end() for n in negatives))
  if matches:return max(matches,key=lambda item:item[0])[1]
  return None
 
@@ -286,6 +292,9 @@ def outputs_match(actual, expected, problem=None):
 
     # Handle true/false answers
     if problem and output_norm(expected) in ("true", "false"):
+        # A literal final true/false wins over any descriptive text before it.
+        if actual_tokens and actual_tokens[-1] in ("true", "false"):
+            return actual_tokens[-1] == output_norm(expected)
         natural = natural_boolean_output(actual, problem)
         if natural is not None:
             return natural == (output_norm(expected) == "true")
@@ -407,6 +416,21 @@ def run_challenge(language, problem, source, context=""):
         }
 
         d = Path(td)
+        java_main = "Main"
+        if language == "java":
+            # Java requires the file to match the public class, and the JVM must
+            # launch whichever class declares main (not always "Main").
+            public_cls = re.search(r"\bpublic\s+(?:final\s+|abstract\s+)*class\s+(\w+)", source)
+            if public_cls:
+                FRAME_MAP["java"] = public_cls.group(1) + ".java"
+            main_at = re.search(r"\bstatic\s+void\s+main\s*\(", source)
+            if main_at:
+                owners = re.findall(r"\b(?:class|interface|enum|record)\s+(\w+)", source[:main_at.start()])
+                if owners:
+                    java_main = owners[-1]
+            package = re.search(r"^\s*package\s+([\w.]+)\s*;", source, re.M)
+            if package:
+                java_main = package.group(1) + "." + java_main
         src = d / FRAME_MAP[language]
         src.write_text(source, encoding="utf-8")
 
@@ -422,7 +446,7 @@ def run_challenge(language, problem, source, context=""):
             exec_base = [tools[1], "--max-old-space-size=128", str(d / "out" / "main.js")]
         elif language == "java":
             compile_cmd = [tools[0], "-d", str(d), str(src)]
-            exec_base = [tools[1], "-cp", str(d), "Main"]
+            exec_base = [tools[1], "-cp", str(d), java_main]
         elif language == "c":
             compile_cmd = [tools[0], "-std=c11", "-O2", str(src), "-o", str(d / "main.exe")]
             exec_base = [str(d / "main.exe")]
@@ -524,9 +548,6 @@ def run_challenge(language, problem, source, context=""):
         for input_text, expected in cases:
             try:
                 test_input = str(input_text)
-                print("DEBUG INPUT:", repr(test_input))
-                print("DEBUG COMMAND:", exec_base)
-                print("DEBUG INPUT:", repr(test_input), "LANGUAGE:", language, "COMMAND:", exec_base)
 
                 r = subprocess.run(
                     exec_base,
