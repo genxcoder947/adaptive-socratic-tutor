@@ -21,6 +21,10 @@ Mentor retries temporary errors, then tries the backup model for overloads and r
 
 The key stays in the local `.env` file and is not sent to the browser. Keep it private. The model can be changed in `.env` by setting `GEMINI_MODEL`.
 
+### Optional local admin account
+
+To create an admin account for a fresh local database, set `MENTOR_ADMIN_USERNAME` and `MENTOR_ADMIN_PASSWORD` in your private `.env` file. Use a 3–32 character username and a password with at least 12 characters. Mentor creates the admin at startup if that username is unused. Keep `.env` out of GitHub; the example file contains blank values only.
+
 ## Languages
 
 The language picker includes 36 options: Python, JavaScript, TypeScript, Java, C, C++, C#, Go, Rust, PHP, Ruby, Kotlin, Swift, Dart, Perl, R, Bash, Fortran, Pascal, Julia, Scala, Lua, Haskell, Zig, Objective-C, F#, OCaml, Clojure, Elixir, Nim, D, Crystal, COBOL, PowerShell, V, and Odin.

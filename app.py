@@ -24,7 +24,7 @@ def load_local_environment(path=None):
   if line.startswith("export "):line=line[7:].lstrip()
   key,sep,value=line.partition("=")
   key=key.strip()
-  if not sep or key not in ("GEMINI_API_KEY", "GEMINI_MODEL", "GEMINI_FALLBACK_MODEL") or key in os.environ:
+  if not sep or key not in ("GEMINI_API_KEY", "GEMINI_MODEL", "GEMINI_FALLBACK_MODEL", "MENTOR_ADMIN_USERNAME", "MENTOR_ADMIN_PASSWORD") or key in os.environ:
     continue
   value=value.strip()
   if len(value)>=2 and value[0]==value[-1] and value[0] in "\"'":value=value[1:-1]
@@ -131,6 +131,50 @@ def auth_required(fn):
  return wrapped
 def hash_password(password,salt):
  return hashlib.pbkdf2_hmac("sha256",password.encode(),salt.encode(),240000).hex()
+
+def bootstrap_admin_account():
+    """Optionally create a local admin from private .env credentials."""
+    username = os.getenv("MENTOR_ADMIN_USERNAME", "").strip()
+    password = os.getenv("MENTOR_ADMIN_PASSWORD", "")
+    if not username and not password:
+        return
+    if (
+        len(username) < 3
+        or len(username) > 32
+        or not username.replace("_", "").isalnum()
+        or len(password) < 12
+    ):
+        print(
+            "Mentor admin setup skipped: use a 3–32 character username and a password with at least 12 characters.",
+            flush=True,
+        )
+        return
+
+    with connect() as c:
+        existing = c.execute(
+            "SELECT id, password_hash, salt, role FROM users WHERE username=%s",
+            (username,),
+        ).fetchone()
+        if existing:
+            configured_hash = hash_password(password, existing["salt"])
+            if not hmac.compare_digest(configured_hash, existing["password_hash"]):
+                print(
+                    "Mentor admin setup skipped: that username already exists with a different password. Choose another admin username.",
+                    flush=True,
+                )
+                return
+            if existing["role"] != "admin":
+                c.execute("UPDATE users SET role='admin' WHERE id=%s", (existing["id"],))
+            return
+
+        salt = secrets.token_hex(16)
+        password_hash = hash_password(password, salt)
+        c.execute(
+            "INSERT INTO users(username, password_hash, salt, role) VALUES(%s, %s, %s, 'admin')",
+            (username, password_hash, salt),
+        )
+        print(f"Created the local admin account '{username}' from .env.", flush=True)
+
 def ai_error():return AI_ERROR.get()
 
 
@@ -284,6 +328,8 @@ def safe_env():
         "SECRET_KEY",
         "FLASK_SECRET_KEY",
         "GEMINI_API_KEY",
+        "MENTOR_ADMIN_USERNAME",
+        "MENTOR_ADMIN_PASSWORD",
     }
 
     for key in list(env.keys()):
@@ -1564,6 +1610,7 @@ def create_mentor_server(host, port):
 if __name__ == "__main__":
     with connect() as c:
         pass
+    bootstrap_admin_account()
 
     host = "127.0.0.1"
     requested_port = int(os.getenv("MENTOR_PORT", "8086"))
