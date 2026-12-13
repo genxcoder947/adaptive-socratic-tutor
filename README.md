@@ -3,41 +3,43 @@
 ## Start on Windows
 
 1. Install Python 3.10 or newer. On the installer screen, enable **Add python.exe to PATH**.
-2. Double-click **run-windows.bat** in this folder. It creates the local virtual environment and installs Flask the first time.
-3. Open http://127.0.0.1:8000, create an account, and start practicing. Leave the black terminal window open; press Ctrl+C there to stop Mentor.
+2. Double-click **run-windows.bat** in this folder. It creates the local virtual environment and installs the app's Python dependencies the first time. The local SQLite database is created automatically; PostgreSQL setup is not required.
+3. Create an account and start practicing. Mentor uses port 8086 by default; if that port is occupied, it binds exclusively to a free port, prints the new URL, and opens it in your browser. Use the new tab rather than an older tab. Leave the black terminal window open; press Ctrl+C there to stop Mentor.
 
 If PowerShell says `python` is not found, install Python from python.org, reopen PowerShell, then double-click the batch file again. You do not need to activate `.venv` manually. Do not open `index.html` directly because the app needs its local server.
 
-## Use free local AI
+## Use free AI
 
-Mentor uses Ollama, which runs the AI model on your computer. There is no OpenAI API key, account, or per-request charge. The model download is about 1.9 GB; speed depends on your computer.
+Mentor uses Google's Gemini 3.8 Flash API for explanations and example answers, with Gemini 3.6 Flash as a backup. Practice hints use reviewed built-in wording so they stay available without AI; custom tasks receive general, safe hints. Google offers a free API tier with usage limits; requests may still fail during service outages or when a limit is reached. Mentor keeps built-in hints available when the AI service is unavailable. Google may use free-tier prompts and responses to improve its products, so avoid entering sensitive or private information.
 
-1. Install [Ollama for Windows](https://ollama.com/download/windows).
-2. Open PowerShell and run `ollama pull qwen2.5-coder:3b`. Wait for the download to finish.
-3. Start or restart Mentor with `run-windows.bat`.
-4. In Mentor, scroll to **Free local AI (Ollama)** and click **Check local AI**.
+Mentor retries temporary errors, then tries the backup model for overloads and request limits. No hosted AI service can guarantee continuous availability.
 
-The model runs locally through Ollama's API at `http://127.0.0.1:11434`; local API requests do not need an API key. Mentor also detects when Ollama is stopped or the model is missing and shows the matching setup step.
+1. Create a free API key at [Google AI Studio](https://aistudio.google.com/apikey).
+2. In this project folder, copy `.env.example` to `.env` if `.env` does not exist. Open `.env` and set `GEMINI_API_KEY=your_key_here`, `GEMINI_MODEL=gemini-3.8-flash`, and `GEMINI_FALLBACK_MODEL=gemini-3.6-flash`. If `.env` already exists, keep your key and update the two model lines.
+3. Save `.env`, restart Mentor with `run-windows.bat`, and log in.
+4. Scroll to **AI help (Gemini)** and click **Test connection**.
 
-You can change the model in `.env` by setting `OLLAMA_MODEL`. The suggested 3B coding model is a compact option; a smaller model may be needed on a low-memory PC, and local answers can be less capable than larger hosted models.
+The key stays in the local `.env` file and is not sent to the browser. Keep it private. The model can be changed in `.env` by setting `GEMINI_MODEL`.
 
 ## Languages
 
-The language picker includes 38 options: Python, JavaScript, TypeScript, Java, C, C++, C#, Go, Rust, PHP, Ruby, Kotlin, Swift, Dart, Perl, R, Bash, Fortran, Pascal, Julia, Scala, Lua, Haskell, Zig, Objective-C, F#, OCaml, Clojure, Elixir, Nim, D, Crystal, COBOL, PowerShell, Mojo, V, Odin, and SQL.
+The language picker includes 36 options: Python, JavaScript, TypeScript, Java, C, C++, C#, Go, Rust, PHP, Ruby, Kotlin, Swift, Dart, Perl, R, Bash, Fortran, Pascal, Julia, Scala, Lua, Haskell, Zig, Objective-C, F#, OCaml, Clojure, Elixir, Nim, D, Crystal, COBOL, PowerShell, V, and Odin.
 
-Mentor can attempt explanations and answers for every listed language when the local model is running. Answer quality depends on the selected model and the code or question; it is not guaranteed. **Understand my own code** detects common language signatures locally and asks the local model to help when code is unclear and Ollama is running. You can also select a language yourself.
+Mentor can attempt explanations and answers for every listed language when Gemini is configured. Answer quality depends on the model and the code or question; it is not guaranteed. **Understand my own code** detects common language signatures locally and asks Gemini to help when code is unclear. You can also select a language yourself.
 
-Sample checks run on this computer and require the matching compiler or interpreter. The language menu tells you whether that tool is ready and how to set it up. Examples: Python needs Python, Java needs a JDK, C needs GCC or Clang, C# and F# need the .NET SDK, and TypeScript needs both `tsc` and Node.js. SQL can be explained, but the sample checker does not execute SQL queries. Mentor does not automatically install compiler toolchains.
+Challenge mode starts with **Detect automatically** selected. Mentor identifies the language from pasted code and uses it for sample checks. You can choose a language from the list to override automatic detection. For palindrome challenges, an integer-focused task note or recognizable numeric input code switches the examples from text to integer cases.
+
+Sample checks run on this computer and require the matching compiler or interpreter. The language menu tells you whether that tool is ready and how to set it up. Examples: Python needs Python, Java needs a JDK, C needs GCC or Clang, C# and F# need the .NET SDK, and TypeScript needs both `tsc` and Node.js. Mentor does not automatically install compiler toolchains.
 
 ## How to use Mentor
 
-- **Practice with a sample problem:** pick a question, choose your programming language, write code, and click **Check my code**. Add clarifications in the extra-details box; for example, saying “numbers only, not strings” for the palindrome problem switches the checker to the built-in number-palindrome inputs. A passing example means the program's printed answer matched the expected answer. Harmless labels such as `Answer: 9` are accepted; the final answer and order of multiple values still have to match.
-- **Get hints:** choose how many hints you want, then click **Give me a hint**. Ollama gives task-aware hints; if it is unavailable, Mentor labels the built-in hint and explains how to start it.
+- **Practice with a sample problem:** pick a question, write code, and click **Check my code**. Mentor runs the sample checks locally and shows feedback from the actual output; Gemini is not called for code checks. A sample that runs longer than three seconds stops the remaining checks. Add clarifications in the extra-details box; for example, saying “numbers only, not strings” for the palindrome problem switches the checker to the built-in number-palindrome inputs. Output values must match the expected values and order; simple labels such as `Answer: 9` are accepted.
+- **Get hints:** choose 1, 2, or 3 staged hints. Practice problems use short, reviewed hints. For a custom task, Mentor uses general hints that do not assume requirements you did not provide.
 - **Understand my own code or ask a question:** choose that mode, paste code if you have it, and type your question in the question box. Click **Ask Mentor / explain code**. You can ask without pasting code; choose a language yourself if you want a language-specific answer. Mentor gives an explanation and Socratic questions when code is present. This mode reads code but does not execute it.
-- **Get an example answer:** The local model can produce a solution in the selected language when Ollama is running. Offline example answers are available for Python only and are clearly labeled.
+- **Get an example answer:** Gemini can produce a solution in the selected language when configured. Offline example answers are available for Python only and are clearly labeled.
 
 ## Project data and safety
 
-The source files are `app.py`, `extra_challenges.py`, `offline_solutions.py`, `index.html`, `requirements.txt`, and `run-windows.bat`. User accounts and attempts stay in the local SQLite database `tutor.sqlite3`; `.session-secret` is created locally. Both are excluded from Git.
+The source files are `app.py`, `extra_challenges.py`, `offline_solutions.py`, `index.html`, `requirements.txt`, and `run-windows.bat`. User accounts and attempts stay in the local SQLite database `tutor.sqlite3`, created on first run; `.session-secret` is also created locally. Both are excluded from Git.
 
-Challenge submissions run on this computer in temporary folders with time limits. The checker supports single-file console programs that read the sample input and print an answer; it does not run arbitrary websites, GUI programs, multi-file projects, or all library/build configurations. SQL can be explained but sample SQL execution is not included. The selected language's compiler or interpreter must be installed for sample checks. AI-generated explanations and code are best effort, may contain mistakes, and are not guaranteed to compile; review them and use **Check my code** against the sample inputs. This is a localhost learning prototype, not a hardened code sandbox. Use code you trust and do not expose the server to the internet.
+Challenge submissions run on this computer in temporary folders with time limits. The checker supports single-file console programs that read the sample input and print an answer; it does not run arbitrary websites, GUI programs, multi-file projects, or all library/build configurations. The selected language's compiler or interpreter must be installed for sample checks. AI-generated explanations and code are best effort, may contain mistakes, and are not guaranteed to compile; review them and use **Check my code** against the sample inputs. This is a localhost learning prototype, not a hardened code sandbox. Use code you trust and do not expose the server to the internet.
