@@ -10,12 +10,12 @@ If PowerShell says `python` is not found, install Python from python.org, reopen
 
 ## Use free AI
 
-Mentor uses Google's Gemini 3.8 Flash API for explanations and example answers, with Gemini 3.6 Flash as a backup. Practice hints use reviewed built-in wording so they stay available without AI; custom tasks receive general, safe hints. Google offers a free API tier with usage limits; requests may still fail during service outages or when a limit is reached. Mentor keeps built-in hints available when the AI service is unavailable. Google may use free-tier prompts and responses to improve its products, so avoid entering sensitive or private information.
+Mentor uses Google's Gemini 3.8 Flash API for explanations and example answers, with Gemini 3.5 Flash-Lite as a low-latency backup. Practice hints use reviewed built-in wording, and language detection for checks is local, so these features stay fast and available without AI. Google offers a free API tier with usage limits; requests may still fail during service outages or when a limit is reached. Google may use free-tier prompts and responses to improve its products, so avoid entering sensitive or private information.
 
 Mentor retries temporary errors, then tries the backup model for overloads and request limits. No hosted AI service can guarantee continuous availability.
 
 1. Create a free API key at [Google AI Studio](https://aistudio.google.com/apikey).
-2. In this project folder, copy `.env.example` to `.env` if `.env` does not exist. Open `.env` and set `GEMINI_API_KEY=your_key_here`, `GEMINI_MODEL=gemini-3.8-flash`, and `GEMINI_FALLBACK_MODEL=gemini-3.6-flash`. If `.env` already exists, keep your key and update the two model lines.
+2. In this project folder, copy `.env.example` to `.env` if `.env` does not exist. Open `.env` and set `GEMINI_API_KEY=your_key_here`, `GEMINI_MODEL=gemini-3.8-flash`, and `GEMINI_FALLBACK_MODEL=gemini-3.5-flash-lite`. If `.env` already exists, keep your key and update the two model lines.
 3. Save `.env`, restart Mentor with `run-windows.bat`, and log in.
 4. Scroll to **AI help (Gemini)** and click **Test connection**.
 

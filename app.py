@@ -150,7 +150,7 @@ def llm(prompt,system="You are a patient programming tutor. Ask concise Socratic
  AI_MODEL_USED.set(None)
  api_key=os.getenv("GEMINI_API_KEY","").strip()
  model=os.getenv("GEMINI_MODEL",DEFAULT_GEMINI_MODEL).strip() or DEFAULT_GEMINI_MODEL
- fallback=os.getenv("GEMINI_FALLBACK_MODEL","gemini-3.6-flash").strip() if use_fallback else ""
+ fallback=os.getenv("GEMINI_FALLBACK_MODEL","gemini-3.5-flash-lite").strip() if use_fallback else ""
  if not api_key:
   AI_ERROR.set("Gemini is not set up yet. Add your Google AI Studio API key as GEMINI_API_KEY in the .env file, then restart Mentor.")
   return None
@@ -165,10 +165,14 @@ def llm(prompt,system="You are a patient programming tutor. Ask concise Socratic
    try:
     request_payload=json.loads(json.dumps(payload))
     if try_model.startswith(("gemini-3.6-","gemini-3.8-","gemini-4-")):
+     # Gemini 3.6+ and 4 ignore sampling settings; omit temperature so the
+     # request stays compatible as the API tightens validation.
+     request_payload["generationConfig"].pop("temperature",None)
      request_payload["generationConfig"]["thinkingConfig"]={"thinkingLevel":"low"}
     body=json.dumps(request_payload).encode()
     req=urllib.request.Request(GEMINI_API_URL.format(try_model),data=body,headers={"Content-Type":"application/json","x-goog-api-key":api_key})
-    with urllib.request.urlopen(req,timeout=timeout) as r:result=json.loads(r.read())
+    request_timeout=min(timeout,5) if model_index and last_was_connection_error else timeout
+    with urllib.request.urlopen(req,timeout=request_timeout) as r:result=json.loads(r.read())
     candidates=result.get("candidates") or []
     text="".join(str(part.get("text","")) for part in candidates[0].get("content",{}).get("parts",[])).strip() if candidates else ""
     if text:
@@ -177,6 +181,7 @@ def llm(prompt,system="You are a patient programming tutor. Ask concise Socratic
     AI_ERROR.set("Gemini returned no text. Try again in a moment.")
     return None
    except HTTPError as exc:
+    last_was_connection_error=False
     if exc.code in (408,429,500,502,503,504):
      last_status=exc.code
      if exc.code!=429 and attempt<model_attempts-1:
@@ -195,27 +200,26 @@ def llm(prompt,system="You are a patient programming tutor. Ask concise Socratic
     return None
    except (URLError,TimeoutError,socket.timeout):
     last_was_connection_error=True
-    if attempt<model_attempts-1:
-     time.sleep(0.7+random.uniform(0,0.4))
-     continue
     break
    except (ValueError,KeyError,TypeError):
     AI_ERROR.set("Mentor received an unreadable response from Gemini. Try again.")
     return None
    except OSError:
-    AI_ERROR.set("Mentor could not connect to Gemini. Check your internet connection.")
-    return None
+    last_was_connection_error=True
+    break
    except Exception:
     AI_ERROR.set("The Gemini request failed unexpectedly. Try again.")
     return None
- if last_status==429:
-  AI_ERROR.set("Gemini reached a request limit and its backup could not help. Wait a little and try again; built-in hints still work.")
+  # Both model IDs use Google's API host; another model request cannot fix a
+  # DNS or network failure, so try the backup only once with a short timeout.
+ if last_was_connection_error:
+  AI_ERROR.set("Mentor could not reach Google's Gemini API. Check this computer's internet, firewall, or network access to generativelanguage.googleapis.com. Built-in hints and local sample checks still work without Gemini.")
+ elif last_status==429:
+  AI_ERROR.set("Gemini reached a request limit. Wait a little and try again; built-in hints and local sample checks still work.")
  elif last_status==404:
   AI_ERROR.set("The configured Gemini model was not found. Check GEMINI_MODEL and GEMINI_FALLBACK_MODEL in .env.")
  elif last_status in (408,500,502,503,504):
-  AI_ERROR.set("Gemini is busy and its backup did not respond. This is separate from Mentor's local port; built-in hints still work. Try again shortly.")
- elif last_was_connection_error:
-  AI_ERROR.set("Mentor could not reach Gemini. Check your internet connection; this is separate from Mentor's local port. Built-in hints still work.")
+  AI_ERROR.set("Gemini is busy or temporarily unavailable. Try again shortly; built-in hints and local sample checks still work.")
  else:
   AI_ERROR.set("Mentor could not get a response from Gemini. Try again shortly; built-in hints still work.")
  return None
@@ -1219,8 +1223,8 @@ def languages():
 @auth_required
 def detect_language_api():
  source=str(request.get_json(force=True).get("code",""))[:20000]
- detected,provider,issue=resolve_language(source)
- return jsonify(language=detected,label=LANGUAGE_META.get(detected,{}).get("label","Not sure yet"),detected=detected!="unknown",provider=provider,ai_error=issue)
+ detected=detect_language(source)
+ return jsonify(language=detected,label=LANGUAGE_META.get(detected,{}).get("label","Not sure yet"),detected=detected!="unknown",provider="syntax" if detected!="unknown" else "unknown",ai_error=None)
 @app.get("/api/problems")
 @auth_required
 def problems():
@@ -1342,8 +1346,8 @@ def hint():
  if pid not in PROBLEMS and pid!="custom":return jsonify(error="Unknown challenge."),400
  source=str(d.get("code",""))[:12000]
  if language=="auto":
-  detected=detect_language(source) if source.strip() else "unknown"
-  language=detected if detected in LANGUAGE_META else resolve_language(source)[0] if source.strip() else "python"
+  # Hints depend on the problem, not the programming language. Keep this path offline and immediate.
+  language="python"
  if language not in LANGUAGE_META:return jsonify(error="Unknown language."),400
  limit=max(1,min(3,int(d.get("hint_limit",3))));level=max(1,min(limit,int(d.get("level",1))))
  context=str(d.get("problem_statement",""))[:6000];original_pid=pid;pid=resolve_problem_variant(pid,context,source);task=user_additional_context(context)
@@ -1358,7 +1362,7 @@ def ai_status():
  if not os.getenv("GEMINI_API_KEY","").strip():
   return jsonify(ai_enabled=False,connected=False,model=model,provider="Google Gemini",message="Add a free Gemini API key as GEMINI_API_KEY in .env, then restart Mentor. See README.md for setup steps.")
  if request.args.get("test")=="1":
-  result=llm("Reply with exactly: OK","You are checking whether the API connection works. Reply with exactly OK.",timeout=8,attempts=1)
+  result=llm("Reply with exactly: OK","You are checking whether the API connection works. Reply with exactly OK.",timeout=8,attempts=1,use_fallback=True)
   active_model=AI_MODEL_USED.get() or model
   return jsonify(ai_enabled=bool(result),connected=bool(result),model=active_model,provider="Google Gemini",message=f"Gemini ({active_model}) is ready on the free tier." if result else ai_error())
  return jsonify(ai_enabled=True,connected=False,model=model,provider="Google Gemini",message=f"Your Gemini key is saved. Test the connection to check {model} and its backup.")
@@ -1448,7 +1452,9 @@ def attempt():
     language_note = None
     if language == "auto":
         detected_language = detect_language(source) if source.strip() else "unknown"
-        language = detected_language if detected_language in LANGUAGE_META else resolve_language(source)[0] if source.strip() else "python"
+        if source.strip() and detected_language not in LANGUAGE_META:
+            return jsonify(error="Mentor could not identify this language from the code alone. Choose the language from the list and check again."), 400
+        language = detected_language if detected_language in LANGUAGE_META else "python"
         if language in LANGUAGE_META and source.strip():
             language_note = f"Detected {LANGUAGE_META[language]['label']} from your code and used it for the checks."
     if language not in LANGUAGE_META:
