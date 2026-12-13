@@ -351,6 +351,29 @@ html[data-theme="dark"] .scoreBadge { background: var(--accent-soft); color: var
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
 </style>
+<style>
+#dashboard .layout { grid-template-columns: minmax(0, 1fr); }
+#dashboard .quicksteps { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.progress-block { margin-top: 28px; }
+.progress-block > p { margin: 4px 0 14px; color: var(--muted); font-size: 13px; }
+.skill-progress-list { display: grid; gap: 13px; }
+.skill-progress-item { padding: 13px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); }
+.skill-progress-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.skill-progress-heading strong { font-size: 14px; }
+.skill-progress-heading span { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.skill-progress-track { height: 8px; margin: 9px 0 6px; overflow: hidden; border-radius: 99px; background: var(--line); }
+.skill-progress-fill { height: 100%; border-radius: inherit; background: var(--teal); }
+.skill-progress-meta { color: var(--muted); font-size: 12px; }
+.score-chart { width: 100%; overflow: hidden; }
+.score-chart svg { display: block; width: 100%; height: auto; }
+.score-chart .chart-grid { stroke: var(--line); stroke-width: 1; }
+.score-chart .chart-axis-label { fill: var(--muted); font: 12px Segoe UI, Arial, sans-serif; }
+.score-chart .chart-line { fill: none; stroke: var(--teal); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.score-chart .chart-point { fill: var(--teal); stroke: var(--card); stroke-width: 2; }
+.score-chart-summary { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+@media (max-width: 800px) { #dashboard .quicksteps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px) { #dashboard .quicksteps { grid-template-columns: 1fr; } .skill-progress-heading { align-items: flex-start; flex-direction: column; gap: 2px; } }
+</style>
 </head>
 <body>
 <header><div class="brand"><span class="brand-mark" aria-hidden="true">M</span><span class="brand-name">Mentor <small>AI Coding Tutor</small></span></div><div class="header-actions"><div id="account" class="account hidden"><span id="greeting"></span><button id="logout">Log out</button></div><button id="themeToggle" type="button" aria-label="Switch to dark mode" aria-pressed="false">🌙 Dark Mode</button></div></header>
@@ -413,7 +436,7 @@ html[data-theme="dark"] .scoreBadge { background: var(--accent-soft); color: var
                 <div class="quickstep">
                     <div>
                         <strong id="solvedAttempts">0</strong>
-                        <small>Problems Solved</small>
+                        <small>Problem Types Solved</small>
                     </div>
                 </div>
 
@@ -431,6 +454,18 @@ html[data-theme="dark"] .scoreBadge { background: var(--accent-soft); color: var
                     </div>
                 </div>
             </div>
+
+            <section class="progress-block" aria-labelledby="skillProgressTitle">
+                <h3 id="skillProgressTitle">Your practice skills</h3>
+                <p>Each row is a built-in problem type you have practiced. The bar shows how often your checks passed.</p>
+                <div id="skillProgress" class="skill-progress-list" aria-live="polite">Loading your practice progress…</div>
+            </section>
+
+            <section class="progress-block" aria-labelledby="scoreTrendTitle">
+                <h3 id="scoreTrendTitle">Your scores over time</h3>
+                <p class="score-chart-summary" id="scoreTrendSummary" aria-live="polite">Loading your score trend…</p>
+                <div id="scoreChart" class="score-chart"></div>
+            </section>
 
             <h3>Recent Submissions</h3>
             <div id="dashboardHistory">Loading your submissions...</div>
@@ -788,19 +823,160 @@ async function loadLoginHistory() {
     }
 }
 
+function renderSkillProgress(skills) {
+    const box = $('skillProgress');
+    box.replaceChildren();
+    if (!skills.length) {
+        box.textContent = 'Your practice skills will appear here after your first sample check.';
+        return;
+    }
+
+    skills.forEach(skill => {
+        const attempts = Number(skill.attempts) || 0;
+        const passed = Number(skill.passed) || 0;
+        const rate = Math.max(0, Math.min(100, Number(skill.success_rate) || 0));
+        const item = document.createElement('div');
+        item.className = 'skill-progress-item';
+
+        const heading = document.createElement('div');
+        heading.className = 'skill-progress-heading';
+        const title = document.createElement('strong');
+        title.textContent = skill.title;
+        const rateLabel = document.createElement('span');
+        rateLabel.textContent = rate + '% of checks passed';
+        heading.append(title, rateLabel);
+
+        const track = document.createElement('div');
+        track.className = 'skill-progress-track';
+        track.setAttribute('role', 'progressbar');
+        track.setAttribute('aria-label', skill.title + ' successful checks');
+        track.setAttribute('aria-valuemin', '0');
+        track.setAttribute('aria-valuemax', '100');
+        track.setAttribute('aria-valuenow', String(rate));
+        const fill = document.createElement('div');
+        fill.className = 'skill-progress-fill';
+        fill.style.width = rate + '%';
+        track.appendChild(fill);
+
+        const meta = document.createElement('div');
+        meta.className = 'skill-progress-meta';
+        meta.textContent = passed + ' of ' + attempts + ' checks passed · average score ' +
+            (Number(skill.average_score) || 0) + '/100 · best ' +
+            (Number(skill.best_score) || 0) + '/100';
+        item.append(heading, track, meta);
+        box.appendChild(item);
+    });
+}
+
+function formatPracticeDate(day) {
+    const parts = String(day || '').split('-').map(Number);
+    if (parts.length !== 3 || parts.some(part => !part)) return String(day || '');
+    return new Date(parts[0], parts[1] - 1, parts[2]).toLocaleDateString(undefined, {
+        month: 'short', day: 'numeric'
+    });
+}
+
+function renderScoreTrend(points, trend) {
+    const summary = $('scoreTrendSummary');
+    const box = $('scoreChart');
+    box.replaceChildren();
+    if (!points.length) {
+        summary.textContent = 'Your score trend will appear after your first sample check.';
+        return;
+    }
+
+    const first = trend && trend.first_day;
+    const latest = trend && trend.latest_day;
+    if (first && latest && first.day !== latest.day) {
+        const change = (Number(latest.average_score) || 0) - (Number(first.average_score) || 0);
+        summary.textContent = change > 0
+            ? 'Your daily average score is up ' + change + ' percentage points since your first practice day.'
+            : change < 0
+                ? 'Your daily average score is down ' + Math.abs(change) + ' percentage points since your first practice day. Keep practicing and watch the trend.'
+                : 'Your daily average score is unchanged since your first practice day. Keep practicing to build your skills.';
+    } else {
+        summary.textContent = 'Practice on another day to compare your daily average scores over time.';
+    }
+
+    const namespace = 'http://www.w3.org/2000/svg';
+    const makeSvg = (name, attributes, text) => {
+        const element = document.createElementNS(namespace, name);
+        Object.entries(attributes || {}).forEach(([key, value]) => element.setAttribute(key, value));
+        if (text !== undefined) element.textContent = text;
+        return element;
+    };
+    const svg = makeSvg('svg', {
+        viewBox: '0 0 760 220',
+        role: 'img',
+        'aria-labelledby': 'scoreChartSvgTitle scoreChartSvgDescription'
+    });
+    svg.append(
+        makeSvg('title', { id: 'scoreChartSvgTitle' }, 'Average score by practice day'),
+        makeSvg('desc', { id: 'scoreChartSvgDescription' },
+            'Daily average scores for your latest ' + points.length + ' practice days, on a scale from zero to one hundred.')
+    );
+
+    const left = 48, right = 735, top = 18, bottom = 166;
+    const height = bottom - top;
+    [0, 50, 100].forEach(value => {
+        const y = bottom - height * value / 100;
+        svg.appendChild(makeSvg('line', { x1: left, y1: y, x2: right, y2: y, class: 'chart-grid' }));
+        svg.appendChild(makeSvg('text', {
+            x: left - 9, y: y + 4, 'text-anchor': 'end', class: 'chart-axis-label'
+        }, value + '%'));
+    });
+
+    const coords = points.map((point, index) => {
+        const score = Math.max(0, Math.min(100, Number(point.average_score) || 0));
+        return {
+            x: points.length === 1 ? (left + right) / 2 : left + (right - left) * index / (points.length - 1),
+            y: bottom - height * score / 100,
+            score,
+            day: point.day,
+            attempts: Number(point.attempts) || 0
+        };
+    });
+    if (coords.length > 1) {
+        svg.appendChild(makeSvg('path', {
+            d: coords.map((point, index) => (index ? 'L' : 'M') + point.x + ' ' + point.y).join(' '),
+            class: 'chart-line'
+        }));
+    }
+    coords.forEach(point => {
+        const circle = makeSvg('circle', {
+            cx: point.x, cy: point.y, r: 5, class: 'chart-point'
+        });
+        circle.appendChild(makeSvg('title', {}, formatPracticeDate(point.day) + ': ' + point.score +
+            '/100 average across ' + point.attempts + ' checks'));
+        svg.appendChild(circle);
+    });
+
+    const firstX = coords[0].x;
+    const lastX = coords[coords.length - 1].x;
+    svg.appendChild(makeSvg('text', {
+        x: firstX, y: 198, 'text-anchor': coords.length === 1 ? 'middle' : 'start', class: 'chart-axis-label'
+    }, formatPracticeDate(coords[0].day)));
+    if (coords.length > 1) {
+        svg.appendChild(makeSvg('text', {
+            x: lastX, y: 198, 'text-anchor': 'end', class: 'chart-axis-label'
+        }, formatPracticeDate(coords[coords.length - 1].day)));
+    }
+    box.appendChild(svg);
+}
+
 async function loadDashboard() {
     try {
-        const j = await api('/api/history', null, 'GET');
-        const rows = j.rows || [];
-        const solved = rows.filter(row => row.passed).length;
-        const hints = rows.reduce((sum, row) => sum + (Number(row.hints) || 0), 0);
+        const j = await api('/api/progress', null, 'GET');
+        const summary = j.summary || {};
+        $('totalAttempts').textContent = summary.total_attempts || 0;
+        $('solvedAttempts').textContent = summary.solved_problems || 0;
+        $('successRate').textContent = (summary.success_rate || 0) + '%';
+        $('totalHints').textContent = summary.total_hints || 0;
+        renderSkillProgress(j.skills || []);
+        renderScoreTrend(j.timeline || [], j.trend || {});
 
-        $('totalAttempts').textContent = rows.length;
-        $('solvedAttempts').textContent = solved;
-        $('successRate').textContent =
-            (rows.length ? Math.round((solved / rows.length) * 100) : 0) + '%';
-        $('totalHints').textContent = hints;
-
+        const history = await api('/api/history', null, 'GET');
+        const rows = history.rows || [];
         const historyBox = $('dashboardHistory');
         historyBox.replaceChildren();
 
@@ -822,6 +998,8 @@ async function loadDashboard() {
         await loadLoginHistory();
     } catch (e) {
         $('dashboardHistory').textContent = e.message;
+        $('skillProgress').textContent = e.message;
+        $('scoreTrendSummary').textContent = e.message;
     }
 }
 

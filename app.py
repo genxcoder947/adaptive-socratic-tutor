@@ -1244,6 +1244,97 @@ def history():
         ]
 
     return jsonify(rows=rows)
+
+
+@app.get("/api/progress")
+@auth_required
+def progress():
+    """Return the signed-in learner's aggregated practice progress only."""
+    username = session["username"]
+    with connect() as c:
+        summary = c.execute(
+            """SELECT COUNT(*) AS total_attempts,
+                      COALESCE(SUM(passed), 0) AS successful_attempts,
+                      COUNT(DISTINCT CASE WHEN passed = 1 THEN problem END) AS solved_problems,
+                      CASE WHEN COUNT(*) = 0 THEN 0
+                           ELSE ROUND(100.0 * SUM(passed) / COUNT(*)) END AS success_rate,
+                      COALESCE(SUM(hints), 0) AS total_hints,
+                      COALESCE(ROUND(AVG(score)), 0) AS average_score
+               FROM attempts
+               WHERE learner = %s""",
+            (username,)
+        ).fetchone()
+
+        skill_rows = c.execute(
+            """SELECT problem, COUNT(*) AS attempts,
+                      COALESCE(SUM(passed), 0) AS passed,
+                      ROUND(100.0 * SUM(passed) / COUNT(*)) AS success_rate,
+                      COALESCE(ROUND(AVG(score)), 0) AS average_score,
+                      COALESCE(MAX(score), 0) AS best_score,
+                      MAX(created_at) AS last_practiced
+               FROM attempts
+               WHERE learner = %s
+               GROUP BY problem
+               ORDER BY last_practiced DESC, problem""",
+            (username,)
+        ).fetchall()
+
+        timeline_rows = c.execute(
+            """SELECT day, attempts, average_score, passed
+               FROM (
+                   SELECT date(created_at) AS day,
+                          COUNT(*) AS attempts,
+                          COALESCE(ROUND(AVG(score)), 0) AS average_score,
+                          COALESCE(SUM(passed), 0) AS passed
+                   FROM attempts
+                   WHERE learner = %s
+                   GROUP BY date(created_at)
+                   ORDER BY day DESC
+                   LIMIT 30
+               )
+               ORDER BY day ASC""",
+            (username,)
+        ).fetchall()
+
+        first_day = c.execute(
+            """SELECT date(created_at) AS day, ROUND(AVG(score)) AS average_score
+               FROM attempts
+               WHERE learner = %s
+               GROUP BY date(created_at)
+               ORDER BY day ASC
+               LIMIT 1""",
+            (username,)
+        ).fetchone()
+        latest_day = c.execute(
+            """SELECT date(created_at) AS day, ROUND(AVG(score)) AS average_score
+               FROM attempts
+               WHERE learner = %s
+               GROUP BY date(created_at)
+               ORDER BY day DESC
+               LIMIT 1""",
+            (username,)
+        ).fetchone()
+
+    skills = []
+    for row in skill_rows:
+        item = dict(row)
+        problem = item["problem"]
+        item["title"] = PROBLEMS.get(problem, {}).get(
+            "title", problem.replace("_", " ").title()
+        )
+        skills.append(item)
+
+    return jsonify(
+        summary=dict(summary),
+        skills=skills,
+        timeline=[dict(row) for row in timeline_rows],
+        trend={
+            "first_day": dict(first_day) if first_day else None,
+            "latest_day": dict(latest_day) if latest_day else None,
+        },
+    )
+
+
 @app.post("/api/hint")
 @auth_required
 def hint():
