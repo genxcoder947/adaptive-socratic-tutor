@@ -1106,9 +1106,14 @@ def admin_dashboard():
 
     with connect() as c:
         users = c.execute(
-            """SELECT id, username, role
-               FROM users
-               ORDER BY id"""
+            """SELECT u.id, u.username, u.role,
+                      COUNT(lh.id) AS login_count,
+                      COALESCE(SUM(CASE WHEN lh.logout_time IS NOT NULL THEN 1 ELSE 0 END), 0) AS logout_count,
+                      COALESCE(SUM(CASE WHEN lh.id IS NOT NULL AND lh.logout_time IS NULL THEN 1 ELSE 0 END), 0) AS open_sessions
+               FROM users AS u
+               LEFT JOIN login_history AS lh ON lh.user_id = u.id
+               GROUP BY u.id, u.username, u.role
+               ORDER BY u.id"""
         ).fetchall()
 
         activity = c.execute(
@@ -1124,11 +1129,17 @@ def admin_dashboard():
 
     return jsonify(
         total_users=total_users,
+        total_logins=sum(int(u["login_count"] or 0) for u in users),
+        total_logouts=sum(int(u["logout_count"] or 0) for u in users),
+        open_sessions=sum(int(u["open_sessions"] or 0) for u in users),
         users=[
             {
                 "id": u["id"],
                 "username": u["username"],
-                "role": u["role"]
+                "role": u["role"],
+                "login_count": int(u["login_count"] or 0),
+                "logout_count": int(u["logout_count"] or 0),
+                "open_sessions": int(u["open_sessions"] or 0),
             }
             for u in users
         ],

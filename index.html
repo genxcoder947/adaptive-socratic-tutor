@@ -373,6 +373,16 @@ html[data-theme="dark"] .scoreBadge { background: var(--accent-soft); color: var
 .score-chart-summary { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
 @media (max-width: 800px) { #dashboard .quicksteps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 480px) { #dashboard .quicksteps { grid-template-columns: 1fr; } .skill-progress-heading { align-items: flex-start; flex-direction: column; gap: 2px; } }
+.admin-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.admin-stats .quickstep { min-width: 0; padding: 12px; }
+.admin-stats strong { display: block; font-size: 21px; line-height: 1.2; }
+.admin-summary-note { margin: 12px 0 0; line-height: 1.5; }
+.admin-table-wrap { max-width: 100%; overflow-x: auto; }
+.admin-table { width: 100%; min-width: 520px; border-collapse: collapse; font-size: 13px; text-align: left; }
+.admin-table th, .admin-table td { padding: 10px 9px; border-bottom: 1px solid var(--line); }
+.admin-table th { color: var(--muted); font-size: 11px; font-weight: 700; white-space: nowrap; }
+.admin-table td:nth-child(n+3) { text-align: center; font-variant-numeric: tabular-nums; }
+@media (max-width: 480px) { .admin-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>
 </head>
 <body>
@@ -392,13 +402,19 @@ html[data-theme="dark"] .scoreBadge { background: var(--accent-soft); color: var
 
     <div class="layout">
         <section class="card">
-            <h2>Dashboard Overview</h2>
-            <h3>Total Registered Users</h3>
-            <h1 id="totalUsers">Loading...</h1>
+            <h2>Login summary</h2>
+            <div class="quicksteps admin-stats">
+                <div class="quickstep"><div><strong id="totalUsers">0</strong><small>Registered users</small></div></div>
+                <div class="quickstep"><div><strong id="totalLogins">0</strong><small>Total logins</small></div></div>
+                <div class="quickstep"><div><strong id="totalLogouts">0</strong><small>Total logouts</small></div></div>
+                <div class="quickstep"><div><strong id="openSessions">0</strong><small>Not logged out</small></div></div>
+            </div>
+            <p class="muted admin-summary-note">“Not logged out” counts sessions where the person closed Mentor without using Log out.</p>
         </section>
 
         <section class="card">
-            <h2>Registered Users</h2>
+            <h2>Account sign-ins</h2>
+            <p class="muted">Login and logout totals for each account.</p>
             <div id="adminUsers">Loading users...</div>
         </section>
 
@@ -728,17 +744,50 @@ async function loadAdminDashboard() {
         const j = await api('/api/admin/dashboard', null, 'GET');
 
         $('totalUsers').textContent = j.total_users;
+        $('totalLogins').textContent = j.total_logins || 0;
+        $('totalLogouts').textContent = j.total_logouts || 0;
+        $('openSessions').textContent = j.open_sessions || 0;
 
         const usersBox = $('adminUsers');
         usersBox.replaceChildren();
-
-        j.users.forEach(user => {
-            const entry = document.createElement('div');
-            entry.style.padding = '10px 0';
-            entry.style.borderBottom = '1px solid var(--line)';
-            entry.textContent = user.username + ' — ' + user.role;
-            usersBox.appendChild(entry);
+        const table = document.createElement('table');
+        table.className = 'admin-table';
+        table.setAttribute('aria-label', 'Login and logout totals by account');
+        const head = document.createElement('thead');
+        const headerRow = document.createElement('tr');
+        ['Account', 'Role', 'Logins', 'Logouts', 'Not logged out'].forEach(label => {
+            const cell = document.createElement('th');
+            cell.scope = 'col';
+            cell.textContent = label;
+            headerRow.appendChild(cell);
         });
+        head.appendChild(headerRow);
+        table.appendChild(head);
+
+        const body = document.createElement('tbody');
+        (j.users || []).forEach(user => {
+            const row = document.createElement('tr');
+            [user.username, user.role, user.login_count, user.logout_count, user.open_sessions]
+                .forEach(value => {
+                    const cell = document.createElement('td');
+                    cell.textContent = String(value ?? 0);
+                    row.appendChild(cell);
+                });
+            body.appendChild(row);
+        });
+        if (!(j.users || []).length) {
+            const row = document.createElement('tr');
+            const cell = document.createElement('td');
+            cell.colSpan = 5;
+            cell.textContent = 'No registered accounts yet.';
+            row.appendChild(cell);
+            body.appendChild(row);
+        }
+        table.appendChild(body);
+        const tableWrap = document.createElement('div');
+        tableWrap.className = 'admin-table-wrap';
+        tableWrap.appendChild(table);
+        usersBox.appendChild(tableWrap);
 
         const activityBox = $('adminActivity');
         activityBox.replaceChildren();
@@ -766,6 +815,7 @@ async function loadAdminDashboard() {
 
     } catch (e) {
         $('adminActivity').textContent = 'Error: ' + e.message;
+        $('adminUsers').textContent = 'Could not load account counts: ' + e.message;
     }
 }
 
