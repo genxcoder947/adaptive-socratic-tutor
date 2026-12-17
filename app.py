@@ -523,13 +523,15 @@ def resolve_problem_variant(problem,context,source=""):
  return problem
 
 
-def run_challenge(language, problem, source, context=""):
-    problem = resolve_problem_variant(problem, context, source)
+def run_challenge(language, problem, source, context="", run_input=None):
+    run_only = run_input is not None
+    if not run_only:
+        problem = resolve_problem_variant(problem, context, source)
 
     if language not in LANGUAGE_META:
         return {"ok": False, "kind": "runtime", "message": "Unknown language.", "tests": []}
 
-    if problem not in PROBLEMS:
+    if not run_only and problem not in PROBLEMS:
         return {"ok": False, "kind": "unsupported", "message": "Choose a built-in problem to run sample checks. A custom problem needs sample inputs and expected answers first.", "tests": []}
 
     if not source or not source.strip():
@@ -548,7 +550,7 @@ def run_challenge(language, problem, source, context=""):
     if len(source) > 30000:
         return {"ok": False, "kind": "safety", "message": "Code is too large for this practice runner.", "tests": []}
 
-    cases = PROBLEMS[problem]["tests"]
+    cases = [(str(run_input), "")] if run_only else PROBLEMS[problem]["tests"]
     checks = []
     timed_out = False
 
@@ -787,7 +789,7 @@ def run_challenge(language, problem, source, context=""):
         for case_index, (input_text, expected) in enumerate(cases):
             try:
                 test_input = str(input_text)
-                test_timeout = {"julia": 15, "scala": 45}.get(language, 3)
+                test_timeout = {"julia": 15, "scala": 45}.get(language, 8 if run_only else 3)
 
                 binary_io = language == "bash"
                 r = subprocess.run(
@@ -811,6 +813,16 @@ def run_challenge(language, problem, source, context=""):
                     r.stderr.decode("utf-8", "replace").strip()
                     if binary_io else r.stderr.strip()
                 )
+
+                if run_only:
+                    return {
+                        "ok": r.returncode == 0,
+                        "kind": "run",
+                        "stdout": stdout[:20000],
+                        "stderr": stderr[:20000],
+                        "exit_code": r.returncode,
+                        "message": "Program finished." if r.returncode == 0 else f"Program exited with code {r.returncode}.",
+                    }
 
                 if r.returncode == 0:
                     actual = stdout
@@ -839,6 +851,16 @@ def run_challenge(language, problem, source, context=""):
                 })
 
             except subprocess.TimeoutExpired:
+                if run_only:
+                    return {
+                        "ok": False,
+                        "kind": "run",
+                        "stdout": "",
+                        "stderr": "",
+                        "exit_code": None,
+                        "timed_out": True,
+                        "message": f"The program ran longer than {test_timeout} seconds, so Mentor stopped it.",
+                    }
                 timed_out = True
                 checks.append({
                     "input": str(input_text).strip().replace("\n", " | "),
@@ -858,6 +880,15 @@ def run_challenge(language, problem, source, context=""):
                 break
 
             except OSError as exc:
+                if run_only:
+                    return {
+                        "ok": False,
+                        "kind": "run",
+                        "stdout": "",
+                        "stderr": str(exc)[:20000],
+                        "exit_code": None,
+                        "message": "Mentor could not start this language runtime.",
+                    }
                 checks.append({
                     "input": str(input_text).strip().replace("\n", " | "),
                     "expected": str(expected),
@@ -1487,6 +1518,34 @@ def socratic():
  step=request_int(d, "step", 1, 1, 5)
  result=socratic_followup(source,language,str(d.get("question",""))[:1000],str(d.get("previous_question",""))[:500],str(d.get("learner_response",""))[:2000],step,task)
  return jsonify(dialogue=result)
+
+@app.post("/api/run")
+@auth_required
+def run_code_api():
+    data = request.get_json(force=True)
+    source = str(data.get("code", ""))
+    if not source.strip():
+        return jsonify(error="Paste your code into the editor first."), 400
+    if len(source) > 30000:
+        return jsonify(error="Code is too large for this practice runner (30,000 character limit)."), 400
+
+    requested_language = str(data.get("language", "auto"))
+    language = detect_language(source) if requested_language == "auto" else requested_language
+    if language not in LANGUAGE_META:
+        return jsonify(error="Mentor could not identify this language. Choose it from the Language list and try again."), 400
+
+    input_text = str(data.get("input", ""))
+    if len(input_text) > 10000:
+        return jsonify(error="Input is too long. Please keep it under 10,000 characters."), 400
+
+    result = run_challenge(language, "", source, run_input=input_text)
+    if result.get("kind") in ("setup", "syntax", "empty", "safety", "unsupported"):
+        return jsonify(error=result.get("message", "Mentor could not run this code."), kind=result.get("kind")), 400
+
+    result["language"] = language
+    result["language_name"] = LANGUAGE_META[language]["label"]
+    return jsonify(result)
+
 
 @app.post("/api/attempt")
 @auth_required
