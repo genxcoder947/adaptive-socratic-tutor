@@ -568,6 +568,35 @@ def code_reads_input(language, source):
     return bool(pattern and re.search(pattern, source, re.I))
 
 
+SCIENTIFIC_NUMBER_RE = re.compile(r"(?<![\w.])[+-]?\d+(?:\.\d+)?[eE][+-]?\d+(?![\w.])")
+
+
+def expand_scientific_notation(output):
+    """Expand printed scientific-notation numbers without rounding their text."""
+    changed = False
+
+    def expand(match):
+        nonlocal changed
+        token = match.group(0)
+        try:
+            number = Decimal(token)
+            exponent = number.as_tuple().exponent
+            if not isinstance(exponent, int) or abs(exponent) > 10000:
+                return token
+            expanded = format(number, "f")
+            if len(expanded) > 20000:
+                return token
+            if "." in expanded:
+                expanded = expanded.rstrip("0").rstrip(".")
+            if expanded != token:
+                changed = True
+            return expanded
+        except (InvalidOperation, ValueError, OverflowError):
+            return token
+
+    return SCIENTIFIC_NUMBER_RE.sub(expand, str(output)), changed
+
+
 def run_challenge(language, problem, source, context="", run_input=None):
     run_only = run_input is not None
     if not run_only:
@@ -1580,6 +1609,7 @@ def run_code_api():
         return jsonify(error="Mentor could not identify this language. Choose it from the Language list and try again."), 400
 
     input_text = str(data.get("input", ""))
+    problem_id = str(data.get("problem", "custom"))
     if len(input_text) > 10000:
         return jsonify(error="Input is too long. Please keep it under 10,000 characters."), 400
     if input_text == "" and code_reads_input(language, source):
@@ -1600,6 +1630,29 @@ def run_code_api():
     if result.get("kind") in ("setup", "syntax", "empty", "safety", "unsupported"):
         return jsonify(error=result.get("message", "Mentor could not run this code."), kind=result.get("kind")), 400
 
+    result["stdout"], notation_expanded = expand_scientific_notation(result.get("stdout", ""))
+    if notation_expanded:
+        if language in ("javascript", "typescript"):
+            result["notation_note"] = (
+                "Mentor expanded scientific notation for readability. JavaScript/TypeScript Number values "
+                "can round large integers; use BigInt (for example, multiply from 1n using BigInt(i)) for an exact result."
+            )
+        else:
+            result["notation_note"] = (
+                "Mentor expanded scientific notation for readability. If your code uses floating-point numbers, "
+                "some digits may already be rounded; use this language's arbitrary-precision integer type for an exact result."
+            )
+    if problem_id == "factorial":
+        try:
+            factorial_input = int(input_text.split()[0])
+        except (IndexError, ValueError):
+            factorial_input = None
+        if factorial_input is not None and factorial_input > 12:
+            limit_note = (
+                "The built-in Factorial problem specifies n ≤ 12, so this input is outside its stated range. "
+                "For larger exact results, use an arbitrary-precision integer type."
+            )
+            result["notation_note"] = (limit_note + " " + result.get("notation_note", "")).strip()
     result["language"] = language
     result["language_name"] = LANGUAGE_META[language]["label"]
     return jsonify(result)
