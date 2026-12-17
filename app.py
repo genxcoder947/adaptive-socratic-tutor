@@ -523,6 +523,51 @@ def resolve_problem_variant(problem,context,source=""):
  return problem
 
 
+INPUT_CALL_PATTERNS = {
+    "python": r"\binput\s*\(",
+    "javascript": r"\b(?:readline|prompt)\s*\(|process\s*\.\s*stdin",
+    "typescript": r"\b(?:readline|prompt)\s*\(|process\s*\.\s*stdin",
+    "java": r"\bScanner\s*\(|System\s*\.\s*in|\breadLine\s*\(|\.next(?:Int|Line|Long|Double|Float|Boolean)?\s*\(",
+    "c": r"\b(?:scanf|fscanf|getchar|fgets|gets)\s*\(",
+    "cpp": r"\b(?:cin\s*>>|scanf\s*\(|getline\s*\()|std\s*::\s*(?:cin|getline)",
+    "csharp": r"Console\s*\.\s*Read(?:Line|Key)?\s*\(",
+    "go": r"\bfmt\s*\.\s*Scan\w*\s*\(|\bos\s*\.\s*Stdin\b|\bReadString\s*\(",
+    "rust": r"(?:io\s*::\s*stdin|stdin\s*\(\s*\)|read_line\s*\()",
+    "php": r"\b(?:readline|fscanf)\s*\(|\bSTDIN\b",
+    "ruby": r"\b(?:gets|readline)\b|\bSTDIN\b",
+    "kotlin": r"\breadLine\s*\(|\bScanner\s*\(\s*System\s*\.\s*in",
+    "swift": r"\breadLine\s*\(|FileHandle\s*\.\s*standardInput",
+    "dart": r"stdin\s*\.\s*(?:read|readLineSync)",
+    "perl": r"<\s*STDIN\s*>|\bSTDIN\b|\breadline\s*\(",
+    "r": r"\b(?:readLines|scan|readline)\s*\(",
+    "bash": r"\bread\s+-?[A-Za-z]*\b|\bread\s+[A-Za-z_]",
+    "fortran": r"\bREAD\s*(?:\(|\*)",
+    "pascal": r"\bread(?:ln)?\s*\(",
+    "julia": r"\breadline\s*\(|\bread\s*\(\s*stdin",
+    "scala": r"\bStdIn\b|\breadLine\s*\(|Source\s*\.\s*stdin",
+    "lua": r"io\s*\.\s*read\s*\(",
+    "haskell": r"\b(?:getLine|getContents|getChar)\b",
+    "zig": r"stdin|readByte|readInt",
+    "objective_c": r"\b(?:scanf|fscanf|getchar|fgets)\s*\(|standardInput|readLine",
+    "fsharp": r"Console\s*\.\s*ReadLine\s*\(|Console\s*\.\s*In|stdin",
+    "ocaml": r"\b(?:read_line|read_int|input_line)\b|\bstdin\b",
+    "clojure": r"\bread-line\b|\*in\*",
+    "elixir": r"IO\s*\.\s*(?:gets|read)\s*\(",
+    "nim": r"stdin\s*\.\s*(?:read|readLine)|readLine\s*\(",
+    "d": r"\breadln\s*\(|\bstdin\b",
+    "crystal": r"\bSTDIN\b|\bgets\b",
+    "cobol": r"\bACCEPT\b",
+    "powershell": r"\bRead-Host\b|\bConsole\s*\.\s*ReadLine\s*\(",
+    "v": r"\bos\s*\.\s*(?:get_line|input)\s*\(",
+    "odin": r"\bstdin\b|read_all\s*\(|read_line\s*\(",
+}
+
+
+def code_reads_input(language, source):
+    pattern = INPUT_CALL_PATTERNS.get(language)
+    return bool(pattern and re.search(pattern, source, re.I))
+
+
 def run_challenge(language, problem, source, context="", run_input=None):
     run_only = run_input is not None
     if not run_only:
@@ -1537,6 +1582,19 @@ def run_code_api():
     input_text = str(data.get("input", ""))
     if len(input_text) > 10000:
         return jsonify(error="Input is too long. Please keep it under 10,000 characters."), 400
+    if input_text == "" and code_reads_input(language, source):
+        return jsonify(
+            ok=False,
+            kind="input_required",
+            input_required=True,
+            language=language,
+            language_name=LANGUAGE_META[language]["label"],
+            message=(
+                "This code reads from standard input, but the Program input box is empty. "
+                "Enter every value it needs there before running (usually one value per line). "
+                "The output area cannot pause for keyboard input."
+            ),
+        )
 
     result = run_challenge(language, "", source, run_input=input_text)
     if result.get("kind") in ("setup", "syntax", "empty", "safety", "unsupported"):
